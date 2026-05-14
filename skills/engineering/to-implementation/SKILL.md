@@ -9,96 +9,87 @@ spec-history:
   v4: 'ADR trigger categories + foundational type ownership rules; pipeline-shared/ refactor'
 ---
 
-Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity), [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories), [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter version + augment protocol).
+Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity matrix). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter + augment protocol).
 
 # To Implementation
 
-Take leaf `design.md` files and produce sibling `implementation.md` files that AFK Claude Code can directly act on. **Every anchor grounded in real code** by mandatory grep + read (see [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md)).
+Take leaf `design.md` files and produce sibling `implementation.md` files that AFK Claude Code can directly act on. Every anchor grounded in real code by mandatory grep + read — see [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md).
 
-## When to start vs resume
+## Resume detection
 
-On invocation, walk `docs/design/` breadth-first:
+A **leaf** is a `design.md` whose directory has no `children/` subdirectory. A leaf is a **work item** if ANY:
 
-- A **leaf** = a `design.md` whose directory has no `children/` subdirectory.
-- A leaf is a **work item** if ANY of:
-  1. `implementation.md` is missing.
-  2. Its `## Convergence Check` has unticked boxes.
-  3. Its `## Status` is `partial`.
-  4. **Spec drift**: its `## Convergence Check` items don't match the current [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md) set (item count or wording diverged because the skill spec evolved). The leaf was produced under an older spec and needs retrofit.
+1. `implementation.md` is missing.
+2. Its `## Convergence Check` has unticked boxes.
+3. Its `## Status` is `partial`.
+4. **Spec drift**: doc's `spec-version` frontmatter < this skill's `spec-version`. Augment per SPEC-VERSION.md.
 
-Resume = the first work-item leaf in breadth-first order. If no leaves left → print the dependency DAG (Step 5) and stop. Never ask the user where to resume — filesystem is authoritative.
+Resume = first work-item leaf in BFS order. Empty queue → emit `IMPLEMENTATION-DAG.md` (Step 6) and stop. Never ask the user where to resume — filesystem is authoritative.
 
-If invoked with an explicit leaf path argument, process only that leaf (bypass the work-item filter).
+Explicit leaf-path argument bypasses the work-item filter (useful for forced re-grounding of a specific leaf).
 
 ### Augment, don't rewrite
 
-When a leaf is a work item because of cases 2-4 (the doc already exists), **augment** the existing `implementation.md` rather than regenerating from scratch:
+When a leaf is a work item because of cases 2-4 (the doc already exists), augment the existing `implementation.md` rather than regenerating from scratch:
 
-- Preserve existing decisions, prior-art notes, Open Items, and acceptance criteria already there.
-- Add only what the current spec requires (e.g., `@ symbol` fingerprints if missing, new checklist items like ADR-candidate review).
-- Re-verify, don't re-invent: if `Files to Modify` cites `foo.c:126`, re-Read that line and confirm — but don't replace the entry just to "refresh."
-- Document the retrofit at the top of the Code Grounding Log: "Retrofit pass: adding fingerprints per spec v2."
+- Preserve existing decisions, prior-art notes, Open Items, and acceptance criteria.
+- Add only what the current spec requires (new fingerprints, new checklist items, new sections like `## Implementation-Driven Design Changes`).
+- Re-verify cited anchors per ANCHOR.md drift severity matrix — update only on actual drift, not "just to refresh".
+- Record a retrofit-pass line at the top of `## Code Grounding Log`: `- **Retrofit pass (date, spec vN→vM)**: what was added`.
 
 ## Process per leaf
 
 ### 1. Read context
 
-Read, in order: this leaf's `design.md`, its parent `design.md`, `docs/design/CODEBASE-SURVEY.md`, `CONTEXT.md` if present. Note any `(new)` / `(assumption)` markers from the design — these get extra grounding attention.
+Read, in order: this leaf's `design.md`, its parent `design.md` (and its parent, up to root), `docs/design/CODEBASE-SURVEY.md`, `CONTEXT.md` if present, `IMPLEMENTATION-DAG.md` if present. Note any `(new)` / `(assumption)` markers from the design — these get extra grounding attention.
 
 ### 2. Per-leaf code grounding (mandatory)
 
-Drive directly from each named entity in the design:
+See [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md) for the full protocol. Minimums per leaf: ≥ 3 fresh greps, ≥ 3 file reads (whole file or ≥ 100-line range), ≥ 1 prior-art match identified for `Files to Create`.
 
-- For each `→ <file:line>` citation → re-Read and confirm the symbol still exists at that line.
-- For each `(new)` → grep for similar existing modules to find prior art.
-- For each function / RPC / type mentioned → grep for both definition and ≥ 1 caller.
-- For new code locations → find the exact `file:line` insertion point (new hook, new handler register site, new GUC line).
+For shared types across sibling leaves, follow GROUNDING-PROTOCOL.md "Foundational type ownership" — when ambiguous, surface as `[ADR candidate] ownership` rather than picking arbitrarily.
 
-Record findings in `## Code Grounding Log` at the top of `implementation.md`. Minimum: ≥ 3 greps, ≥ 3 file reads, ≥ 1 prior-art match. See [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md) for the full protocol.
+Record findings in `## Code Grounding Log` at the top of `implementation.md`.
 
-If grounding cannot complete (insertion point truly unknown after honest search), do NOT guess — switch *Status* to `partial`, list the gap under `Blocked on`. The convergence check (#8) explicitly allows this.
+If grounding cannot complete (insertion point truly unknown after honest search), do NOT guess — flip `Status: partial`, list the gap in `## Blocked on`. Convergence Check #9 explicitly allows this.
 
 ### 3. Fill the IMPL-DOC template
 
-Use [IMPL-DOC-TEMPLATE.md](./IMPL-DOC-TEMPLATE.md). Required sections in order: Status, (Blocked on if partial), Code Grounding Log, Files to Modify, Files to Create, Prior Art, Build / Test / Run, Acceptance Criteria, Depends on.
+Use [IMPL-DOC-TEMPLATE.md](./IMPL-DOC-TEMPLATE.md). Required sections in order: Status, (Blocked on if partial), (Implementation-Driven Design Changes if grounding revealed a design lock), Code Grounding Log, Files to Modify, Files to Create, Prior Art, Build / Test / Run, Acceptance Criteria, Depends on.
 
-Strict rules:
-- Every `Files to Modify` entry has a verified `file:line`.
-- Every `Files to Create` has 1-3 skeleton signatures (not bodies) plus ≥ 1 prior-art reference.
-- Every Build/Test/Run line tagged `(verified)` / `(assumption)` / `(needs human confirm)`.
-- Every Acceptance Criterion is atomic (one binary check, no compound).
-- `Depends on` splits into `### Build-time dependencies` (won't-link-without-it) and `### Runtime pairings` (system coupling, not a build edge). Mixing them creates false DAG cycles.
+Strict format rules live in IMPL-DOC-TEMPLATE.md "Rules":
+
+- Anchor format per ANCHOR.md
+- `Files to Create` skeleton 3-7 signatures per file (>7 → re-decompose)
+- Build commands tagged `(verified)` / `(assumption)` / `(needs human confirm)` — no untagged
+- Atomic acceptance criteria (one binary check, no compound)
+- `Depends on` split into `### Build-time dependencies` (DAG edges) and `### Runtime pairings` (NOT edges); mixing creates false cycles
 
 ### 4. Run the convergence checklist
 
-Fill [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md) at the end of the doc. One unchecked box blocks the checkpoint — loop back to step 2 or flip *Status* to `partial`.
+Fill [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md) at the end of the doc. Item #8 reviews Open Items + Implementation-Driven Design Changes against [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) 5-category trigger list. One unchecked box → loop back to step 2 or flip `Status: partial`.
 
 ### 5. Checkpoint with user
 
-Render the `implementation.md` inline and offer five options:
+Render `implementation.md` inline; offer five options:
 
-- (a) **Approve** → move to next leaf in breadth-first order.
-- (b) **Adjust anchors** → specific `file:line` was wrong / wants different prior art → re-ground that section.
-- (c) **Add / remove acceptance criterion** → fold in and re-check #6.
-- (d) **Flag needs-design-update** → implementation prep revealed the design itself is wrong (boundary unimplementable, dependency misidentified); leaf goes back to `/decompose-design` and this skill stops on it.
-- (e) **Accept as `partial`** → record the leaf with blockers; it gets flagged in the final DAG.
+- (a) **Approve** → move to next leaf in BFS order.
+- (b) **Adjust anchors** → a `file:line` was wrong or wants different prior art → re-ground that section.
+- (c) **Add / remove acceptance criterion** → fold in; re-run Convergence Check (Step 4) since the criterion list changed.
+- (d) **Flag needs-design-update** → grounding revealed the design itself is wrong (boundary unimplementable, dependency misidentified); leaf goes back to `/decompose-design` and this skill stops on it.
+- (e) **Accept as `partial`** → record the leaf with blockers; flagged in the final DAG.
 
 ### 6. Emit `IMPLEMENTATION-DAG.md` (after all leaves done)
 
-When the work-item queue is empty, **write** `docs/design/IMPLEMENTATION-DAG.md` with four sections:
+When the work-item queue is empty, write `docs/design/IMPLEMENTATION-DAG.md` per [DAG-FORMAT.md](./DAG-FORMAT.md). Four sections: topological order, adjacency list + Mermaid, partial leaves, cycles.
 
-- **Topological order** — ordered list of leaves in dependency order (blocker-first; ready for `/to-issues` to publish in this order).
-- **DAG** — adjacency list + Mermaid block (both, copy-pasteable).
-- **Partial leaves** — each `Status: partial` leaf with its `Blocked on` summary; called out separately so the orchestrator knows they're not yet handoffable.
-- **Cycles** — explicit `None.` if clean; otherwise list each cycle. A cycle is always a sibling-overlap problem in the design — refer back to `/decompose-design`.
+Edges come **only** from each leaf's `### Build-time dependencies` subsection — `### Runtime pairings` are NOT edges. No inference beyond what `implementation.md` states. Cycles must be surfaced explicitly, never silently broken; a cycle in build-time deps after the split is almost always a design problem (or a mis-classified runtime pairing leaking into the build subsection) — escalate via `/decompose-design`.
 
-Use the format in [DAG-FORMAT.md](./DAG-FORMAT.md). Edges come **only** from each leaf's `### Build-time dependencies` subsection — **not** `### Runtime pairings`, which are system-level couplings, not build edges. No inference beyond what implementation.md states. Cycles must be surfaced explicitly, never silently broken. A cycle in build-time deps after the split is almost always a design problem (or a mis-classified runtime pairing leaking back into the build subsection) — escalate via `/decompose-design`.
+After writing, echo the topological order inline so the user sees it without opening the file. The user invokes `/to-issues` or hands `implementation.md` files directly to AFK Claude Code (or `/to-build`). This skill does NOT auto-invoke downstream skills.
 
-After writing the file, echo the topological order inline so the user sees it without opening the file. The user invokes `/to-issues` next (which can read this file directly), or hands `implementation.md` files to AFK Claude Code. This skill does **not** auto-invoke `/to-issues`.
+## File layout
 
-## File layout on disk
-
-`implementation.md` lives as a sibling to `design.md`, same directory:
+`implementation.md` is a sibling to `design.md`, same directory:
 
 ```
 docs/design/<root>/children/<x>/
@@ -106,8 +97,8 @@ docs/design/<root>/children/<x>/
 └── implementation.md      ← produced by this skill (leaves only)
 ```
 
-Non-leaf modules (those with a `children/` subdirectory) **never** get an `implementation.md`. Decompose-design is responsible for further breakdown.
+Non-leaf modules (directory has `children/`) never get an `implementation.md`. `/decompose-design` handles further breakdown.
 
-## Greenfield projects
+## Greenfield variant
 
-If no source code exists (the project is greenfield), this skill is mostly out of scope — there's nothing to ground against. Run it anyway to produce skeletons for `Files to Create` + `Build / Test / Run` + `Acceptance Criteria`; mark every `Files to Modify` entry as `N/A — greenfield` and skip the prior-art check (#4) with `(no codebase yet)`.
+If no source code exists, this skill is mostly out of scope. Run anyway to produce skeletons for `Files to Create` + `Build / Test / Run` + `Acceptance Criteria`. Mark every `Files to Modify` entry as `N/A — greenfield` and the prior-art check as `(no codebase yet)`.
