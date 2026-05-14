@@ -1,7 +1,12 @@
 ---
 name: decompose-design
 description: Recursively decompose a feature into a hierarchical, ready-for-work design-doc tree under `docs/design/`. Self-grills each module against a fixed question list, pauses at a per-module user checkpoint, and stops when leaves are small enough to feed `/to-issues`. Use when user wants to decompose a feature into a design tree, prepare a large feature for `/to-issues`, mentions "design tree", "decompose design", "hierarchical design doc", or invokes `/decompose-design`.
+spec-version: 1
+spec-history:
+  v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
 ---
+
+Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) for any `file:line @ symbol` code citation in design.md / CODEBASE-SURVEY.md. [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) for frontmatter conventions. [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) when reviewing module Open Questions for ADR-worthiness.
 
 # Decompose Design
 

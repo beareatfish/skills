@@ -21,7 +21,7 @@ Before opening the nine questions, do a fresh code lookup for this module's keyw
 
 - ≥ 1 grep for terms in the module's name / hypothesised purpose.
 - ≥ 1 file read on what grep surfaces (or on a clearly-relevant existing file).
-- Record findings in a `## Code Touched` block at the top of the draft `design.md`:
+- Record findings in a `## Code Touched` block at the top of the draft `design.md`, using the anchor format from [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol`):
 
   ```
   ## Code Touched

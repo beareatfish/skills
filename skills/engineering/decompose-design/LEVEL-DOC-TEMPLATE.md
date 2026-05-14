@@ -5,6 +5,12 @@ Every `design.md` produced by this skill uses this exact structure. Do not inven
 ## Template
 
 ```md
+---
+spec-version: 1
+produced-by: decompose-design
+produced-at: {ISO 8601 UTC}
+---
+
 # {Module Name}
 
 ## Code Touched
@@ -80,7 +86,8 @@ Given {setup}, when {action}, expect {observable outcome}.
 
 ## Rules
 
-- **No file paths in prose.** They go stale. The only paths allowed are links to child `design.md` files.
+- **Code citations** use the `file:line @ symbol` anchor format per [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md). Symbol is identity, line is hint. In `Code Touched`, citing `src/foo.go:42-58 @ ParseConfig` is preferred to bare `src/foo.go`.
+- **No file paths in prose** outside the structured anchor format. The only links allowed are to child `design.md` files.
 - **No code blocks** except schemas, state machines, or type shapes where prose loses precision (mirrors `to-prd`).
 - **Use `CONTEXT.md` vocabulary** for every module/concept name. If a term isn't there yet, add it to `CONTEXT.md` at the moment of resolution — use the format in [../grill-with-docs/CONTEXT-FORMAT.md](../grill-with-docs/CONTEXT-FORMAT.md).
 - **150-line ceiling.** If the doc would exceed it, the level is doing too much — extract a child.

@@ -1,7 +1,15 @@
 ---
 name: to-implementation
 description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-issues`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
+spec-version: 4
+spec-history:
+  v1: initial release
+  v2: '@ symbol fingerprints + Convergence Check #8 ADR review + Implementation-Driven Design Changes section'
+  v3: 'Depends on split into Build-time / Runtime; cross-language litmus test'
+  v4: 'ADR trigger categories + foundational type ownership rules; pipeline-shared/ refactor'
 ---
+
+Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity), [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories), [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter version + augment protocol).
 
 # To Implementation
 

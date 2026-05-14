@@ -42,3 +42,4 @@ Branch: `cdc/fanout-worker` · Commits: `abc1234..def5678` (4 commits)
 - **Status decision line is mandatory** and must match the `## Leaf Status` written to `IMPLEMENTATION-DAG.md`.
 - **Tag promotion suggestions explicit.** Never silently flip a tag in `implementation.md`'s body; record the suggestion here and let a future `/to-implementation` pass (or human edit) promote it.
 - **Branch + commit range** record so the orchestrator (or `/to-issues`) can correlate runs with PRs.
+- **Spec version compatibility**: on entry, `/to-build` reads `implementation.md`'s `spec-version` frontmatter per [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md). If lower than what `/to-build` requires (e.g., missing `@ symbol` fingerprints for fingerprint check), refuse and recommend running `/to-implementation` to retrofit before AFK execution.

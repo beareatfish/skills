@@ -6,6 +6,8 @@ Skills I use daily for code work.
 
 Reachable only when you type them (`disable-model-invocation: true`).
 
+> Pipeline trio: `/decompose-design` → `/to-implementation` → `/to-build` chain together for the design-to-execution flow. They share concept references under [`pipeline-shared/`](./pipeline-shared/README.md) (not a skill itself — `ANCHOR.md`, `ADR-TRIGGERS.md`, `SPEC-VERSION.md`).
+
 - **[ask-matt](./ask-matt/SKILL.md)** — Ask which skill or flow fits your situation. A router over the user-invoked skills in this repo.
 - **[grill-with-docs](./grill-with-docs/SKILL.md)** — Grilling session that also builds your project's domain model, sharpening terminology and updating `CONTEXT.md` and ADRs inline.
 - **[triage](./triage/SKILL.md)** — Move issues through a state machine of triage roles.

@@ -6,13 +6,16 @@ The failure mode this protocol prevents is "make it work anyway." A wrong-but-pl
 
 ### 1. Fingerprint drift
 
-The cited `file:line @ symbol` doesn't match: symbol moved (different line), renamed, or removed.
+The cited `file:line @ symbol` doesn't match. Apply the drift severity matrix in [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md):
 
-**Action:**
-- STOP before any edit.
-- Search the codebase for the symbol; record the new location if found, but **do not auto-update the anchor**.
-- If drift is only a line-number shift (symbol still present, semantics unchanged) → update the anchor in `implementation.md` AND log in Execution Log.
-- If the symbol is renamed / refactored / gone → escalate to `/to-implementation` for re-grounding. Do not improvise a new anchor.
+| Severity | Found | Action |
+|---|---|---|
+| **none** | symbol at cited line | proceed |
+| **soft** | symbol within ±20 lines | auto-update anchor in `implementation.md` + log under `#### Drifts encountered` |
+| **moderate** | symbol > ±20 lines but same file | STOP, surface to user, decide update vs escalate |
+| **hard** | symbol not in cited file (or anywhere) | STOP, escalate to `/to-implementation` for re-grounding |
+
+**Never improvise a new anchor.** Symbol is the identity per ANCHOR.md — when symbol is gone, the anchor's contract is broken and the design's assumption about that hook may also be wrong.
 
 ### 2. Prior-art drift
 
