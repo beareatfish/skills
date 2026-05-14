@@ -1,7 +1,12 @@
 ---
 name: to-build
 description: Execute one `implementation.md` leaf in an AFK-disciplined way — verify dependency gates and `@ symbol` fingerprints, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnose`, walk acceptance criteria as a binary checklist, escalate (never silently "make it work") on grounding drift per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md), and write back an Execution Log + update `IMPLEMENTATION-DAG.md`. Use when user wants AFK execution of a leaf produced by `/to-implementation`, mentions "AFK build", "execute leaf", or wraps in `/loop /to-build` for unattended DAG completion.
+spec-version: 1
+spec-history:
+  v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
 ---
+
+Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (anchor format + drift severity matrix — used by pre-flight fingerprint check). [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on doc reads; consumes `implementation.md` spec-version on entry). [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (refuses leaf `done` when `[ADR candidate]` tags remain unresolved).
 
 # To Build
 

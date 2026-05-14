@@ -45,25 +45,15 @@ Each leaf's `implementation.md` is presented at the user checkpoint only when AL
 
 ### 8. ADR candidates surfaced
 
-Review Open Items AND any decision in `## Implementation-Driven Design Changes` against the three-condition ADR test (hard-to-reverse + surprising-without-context + real-alternatives, per [../grill-with-docs/ADR-FORMAT.md](../grill-with-docs/ADR-FORMAT.md)).
+Review Open Items AND any decision in `## Implementation-Driven Design Changes` against the trigger list in [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md). The shared file defines the 5 default-ADR-worthy categories (persistent schema/wire format, external identifier, user-facing surface, cross-language ABI, novel infrastructure) and the hand-wave failure modes to avoid.
 
-**Default-ADR-worthy categories** — any decision touching the following is **presumed** to satisfy "hard-to-reverse" automatically. Tag `[ADR candidate]` unless you can explicitly argue away both "surprising" AND "real alternatives":
+**Pass:** Open Items + `## Implementation-Driven Design Changes` reviewed against the category list; qualifiers tagged `[ADR candidate]`; non-qualifiers have explicit named alternatives (not hand-waves like "implementation detail" / "mechanical lock").
 
-- **Persistent schema or wire format** — SQL DDL, FDB key layout, binary encoding (chunk headers, message framing), file format, protobuf field numbers. Once data is written under this format, change requires migration.
-- **External identifier format** — any ID baked into FDB keys / RPC payloads / operator scripts / monitoring dashboards (e.g., separator characters, length conventions). Changing it post-ship is a coordinated breaking change.
-- **User-facing surface** — SQL grammar, CLI subcommand shape, REST endpoint URL, GUC name. Deprecation has user-visible cost.
-- **Cross-language / cross-process ABI** — codegen contract (`.proto`, `.yml`), serialization format, message numbering. Both producer and consumer build against the same source.
-- **Novel infrastructure choice with no in-tree precedent** — first CREATE TABLE in a namespace that previously had only views/functions; first goroutine in a new role; first GUC of a new class. Sets the path future leaves will follow.
+**Fail:** Items in any category shipped untagged; OR dismissed without naming two concrete alternatives.
 
-The "hand-wave argue away" is the failure mode: clean-run LLMs tend to say "real alternatives are weak" to dismiss candidates in these categories. That's the failure mode this rule fixes — when the category applies, the LLM **must** name two concrete alternatives + evidence-based reason for the choice, OR tag.
+**Fix:** Tag qualifying items per the convention in ADR-TRIGGERS.md. `[ADR candidate (uncertain)]` is allowed when borderline.
 
-**Pass:** Open Items + `## Implementation-Driven Design Changes` reviewed against the category list; qualifiers tagged `[ADR candidate]`; non-qualifiers have one-line explicit reasoning (not just "implementation detail" — name two alternatives and why they were rejected).
-
-**Fail:** Items in the category list shipped untagged; OR argued-away with hand-wave like "mechanical lock" / "implementation detail" / "operational tuning" without naming alternatives.
-
-**Fix:** Tag the items, or write the alternatives-and-rationale one-liner. If genuinely uncertain, use `[ADR candidate (uncertain)]` — better to over-surface than under-surface.
-
-When `[ADR candidate]` items exist, the checkpoint protocol offers to write the ADR via `/grill-with-docs` before declaring leaf `done`. Don't ship an unresolved candidate.
+When `[ADR candidate]` items exist, the checkpoint protocol offers to write the ADR via `/grill-with-docs` before declaring leaf `done`.
 
 ### 9. Status field matches reality
 **Pass:** `Status: ready` is present and `Blocked on` is absent OR omitted, OR `Status: partial` is present with a non-empty `Blocked on` list.

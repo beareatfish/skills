@@ -2,6 +2,8 @@
 
 Skills I use daily for code work.
 
+> Pipeline trio: `/decompose-design` → `/to-implementation` → `/to-build` chain together for the design-to-execution flow. They share concept references under [`pipeline-shared/`](./pipeline-shared/README.md) (not a skill itself — `ANCHOR.md`, `ADR-TRIGGERS.md`, `SPEC-VERSION.md`).
+
 - **[decompose-design](./decompose-design/SKILL.md)** — Recursively decompose a feature into a hierarchical, ready-for-work design-doc tree with per-level user checkpoints. Feeds `/to-issues`.
 - **[diagnose](./diagnose/SKILL.md)** — Disciplined diagnosis loop for hard bugs and performance regressions: reproduce → minimise → hypothesise → instrument → fix → regression-test.
 - **[grill-with-docs](./grill-with-docs/SKILL.md)** — Grilling session that challenges your plan against the existing domain model, sharpens terminology, and updates `CONTEXT.md` and ADRs inline.

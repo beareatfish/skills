@@ -5,6 +5,12 @@ Every `implementation.md` produced by this skill uses this exact structure. Do n
 ## Template
 
 ```md
+---
+spec-version: 4
+produced-by: to-implementation
+produced-at: {ISO 8601 UTC, e.g. 2026-05-14T10:30:00Z}
+---
+
 # {Leaf Name} — Implementation
 
 ## Status
@@ -36,12 +42,14 @@ For this implementation prep, the following was read or grep'd:
 
 ## Files to Modify
 
+Anchor format: `file:line @ symbol` per [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md). Symbol is identity; line is hint.
+
 | File:line @ symbol | What |
 |---|---|
 | `src/foo.c:126 @ canArchive` | Add fanout-progress check inside `TxnArchiveManager.canArchive` |
 | `src/init.go:88 @ RegisterHandlers` | Register new RPC handler `gpdb-replication.{Pull,Ack,Register,Unregister}` |
 
-(Each `file:line` must have been Read during grounding. **Append `@ <expected symbol>`** as a fingerprint so the implementing agent can verify the line hasn't drifted before editing. If insertion point unknown → put in `Blocked on`, not here.)
+(Each `file:line` must have been Read during grounding. If insertion point unknown → put in `Blocked on`, not here.)
 
 ## Files to Create
 
@@ -118,12 +126,12 @@ go test ./plugins/catalog/replication/... -run TestFanoutWorker   # (assumption)
 ## Rules
 
 - **No untagged anchors.** Every `file:line`, command, prior-art reference must be either verified or explicitly marked as assumption / TBD.
-- **Symbol fingerprints on Files to Modify.** Append `@ <expected symbol>` to each `file:line` so the implementing agent can verify the citation hasn't drifted (line moved, function renamed) before editing. Cheap and high-leverage.
+- **Anchor format** for all code citations (Files to Modify, Prior Art, Code Grounding Log) follows [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md): `file:line @ symbol`, symbol is identity, line is hint. Drift severity matrix and ±20-line tolerance defined there.
 - **Skeleton, not body.** `Files to Create` shows what types and functions the file contains, not their implementation. 3-7 signatures per file; > 7 → re-decompose.
 - **Atomic acceptance criteria.** No "X then Y" conjunctions; the agent should be able to write one test per criterion.
 - **Honest status.** `partial` + `Blocked on` is preferred to `ready` with hidden gaps.
 - **Surface design feedback.** If grounding revealed a design-level constraint (e.g., the planned path is blocked by existing code), use the `## Implementation-Driven Design Changes` section to record the discovery + the design lock, and update `design.md` accordingly.
-- **Flag ADR candidates.** Default to `[ADR candidate]` for any Open Item that touches persistent schema/wire format, external identifier formats, user-facing surfaces, cross-language ABI, or novel infrastructure with no in-tree precedent. See [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md) #8 for the full trigger list. Under-surfacing is the failure mode — `[ADR candidate (uncertain)]` is allowed when truly borderline.
+- **Flag ADR candidates** per [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md). Default to `[ADR candidate]` for any Open Item touching the 5 categories (persistent schema/wire format, external identifier, user-facing surface, cross-language ABI, novel infrastructure). Under-surfacing is the failure mode.
 - **Cross-language build deps** use the codegen / shared-header / static-lib rules in [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md) "Cross-language dependency classification". RPC protocol agreement = runtime; codegen consumption = build-time.
 - **Foundational type ownership**: when a new shared type is used by multiple sibling leaves, follow [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md) "Foundational type ownership". Mark the producer's `Files to Create` entry with `(foundational — owned by this leaf, used by: <siblings>)`. Ambiguous ownership → surface as `[ADR candidate] foundational type ownership`.
 - **Leaf-name vocabulary.** `Depends on` uses the same leaf names that exist as directories under `docs/design/`.
