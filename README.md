@@ -146,12 +146,15 @@ Software engineering fundamentals matter more than ever. These skills are my bes
 
 Skills I use daily for code work.
 
+- **[decompose-design](./skills/engineering/decompose-design/SKILL.md)** — Recursively decompose a feature into a hierarchical, ready-for-work design-doc tree under `docs/design/`, with a self-grill loop and per-level user checkpoints. Feeds `/to-issues`.
 - **[diagnose](./skills/engineering/diagnose/SKILL.md)** — Disciplined diagnosis loop for hard bugs and performance regressions: reproduce → minimise → hypothesise → instrument → fix → regression-test.
 - **[grill-with-docs](./skills/engineering/grill-with-docs/SKILL.md)** — Grilling session that challenges your plan against the existing domain model, sharpens terminology, and updates `CONTEXT.md` and ADRs inline.
 - **[triage](./skills/engineering/triage/SKILL.md)** — Triage issues through a state machine of triage roles.
 - **[improve-codebase-architecture](./skills/engineering/improve-codebase-architecture/SKILL.md)** — Find deepening opportunities in a codebase, informed by the domain language in `CONTEXT.md` and the decisions in `docs/adr/`.
 - **[setup-matt-pocock-skills](./skills/engineering/setup-matt-pocock-skills/SKILL.md)** — Scaffold the per-repo config (issue tracker, triage label vocabulary, domain doc layout) that the other engineering skills consume. Run once per repo before using `to-issues`, `to-prd`, `triage`, `diagnose`, `tdd`, `improve-codebase-architecture`, or `zoom-out`.
 - **[tdd](./skills/engineering/tdd/SKILL.md)** — Test-driven development with a red-green-refactor loop. Builds features or fixes bugs one vertical slice at a time.
+- **[to-build](./skills/engineering/to-build/SKILL.md)** — AFK-execute one `implementation.md` leaf: dep gate, `@ symbol` fingerprint check, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnose`, walk acceptance criteria as binary checklist, escalate on grounding drift, write back Execution Log + DAG status.
+- **[to-implementation](./skills/engineering/to-implementation/SKILL.md)** — Take a `decompose-design` output (or any leaf `design.md`) and produce a code-grounded `implementation.md` per leaf — file anchors, prior art, tagged build/test/run commands, atomic acceptance criteria — ready for AFK Claude Code.
 - **[to-issues](./skills/engineering/to-issues/SKILL.md)** — Break any plan, spec, or PRD into independently-grabbable GitHub issues using vertical slices.
 - **[to-prd](./skills/engineering/to-prd/SKILL.md)** — Turn the current conversation context into a PRD and submit it as a GitHub issue. No interview — just synthesizes what you've already discussed.
 - **[zoom-out](./skills/engineering/zoom-out/SKILL.md)** — Tell the agent to zoom out and give broader context or a higher-level perspective on an unfamiliar section of code.
