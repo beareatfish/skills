@@ -47,12 +47,29 @@ If a category-match item is to be dismissed, the dismissal must include:
 
 Anything short of this → keep the `[ADR candidate]` tag.
 
-## Edge cases (not ADR-worthy)
+## Edge cases (NOT ADR-worthy)
 
-- **Default values** of an already-introduced GUC/config flag (reversible). The *introduction of the new GUC* in category 5 territory IS ADR-worthy; the default value usually isn't.
-- **Library choice within an existing dependency family** (e.g., choosing one HTTP client when several are already in the repo). ADR-worthy only when crossing into category 4 (new IDL) or 5 (first of class).
+The categories above frequently get over-applied. These items are explicitly NOT ADR-worthy unless they cross into category 1/4 territory more deeply than at first glance:
+
+- **Default values of any GUC / config flag** — reversible by definition. Examples: `cdc.pull_max_records = 256`, `cdc.timeout_ms = 5000`, `subscriber_failure_lag_threshold_bytes = 5GB`. These are operational tuning. The *introduction* of a new GUC class can be category 5; the *value* almost never is.
+- **Numeric thresholds chosen heuristically** — timeouts, batch sizes, lag thresholds, retry counts. Operational defaults, not architecture.
+- **Operator workflow / recovery policies that follow project convention.** Example: "failed subscribers must be manually unregistered before re-registering." NOT ADR-worthy unless it's a *deliberate deviation* from the project's existing recovery convention.
+- **Library choice within an existing dependency family** (e.g., picking one HTTP client when several are already in the repo). Crosses into ADR territory only when introducing a new dependency *family* (category 4 IDL or category 5 first-of-class).
 - **File / directory placement** of a new function. Organizational, not architectural.
-- **Test framework choice** when following project precedent. ADR-worthy only when deviating from precedent.
+- **Test framework choice** when following project precedent. ADR-worthy only when deviating.
+- **"First of its kind" claims that are trivial variations.** Adding the Nth Routine to an existing Routine framework is not "novel infrastructure" — it's a new *instance* of an existing kind, not a new *kind*. Category 5 requires the kind to be genuinely new (a new framework, namespace, persistence model), not just an additional instance.
+
+## Litmus test against over-tagging
+
+When you're about to tag a category 5 ("novel infrastructure") item, ask:
+
+1. Does it introduce a new *kind* of thing (new framework, namespace, persistence type, language) — or just a new *instance* of an existing kind?
+2. Will future readers actually wonder "why on earth did they do it this way?" — or is it clearly the next-step extension of existing patterns?
+3. Are there at least two *meaningfully different* alternatives — or just minor variations of one approach?
+
+A clear "yes" to all three → tag. A "no" to any → it's a normal implementation decision, not an ADR candidate.
+
+**Under-tagging and over-tagging are both failure modes.** Under-tagging silently misses ADR-worthy decisions (the failure mode the trigger categories are designed to catch). Over-tagging dilutes the ADR-candidate signal — the user has to review every tag at checkpoint, increasing friction and devaluing the tag itself. Aim for the 5 categories only when the **architectural permanence** is real.
 
 ## Tagging convention
 
