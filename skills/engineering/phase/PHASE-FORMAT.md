@@ -105,10 +105,18 @@ based-on:
 
 ## Cross-phase invariants honored
 
-(Cross-phase invariants from design tree `## Deferred` sections that THIS phase must preserve. Helps downstream `to-implementation` not accidentally lock out future-phase features.)
+(Cross-phase invariants from design tree `## Deferred` sections that THIS phase must preserve. Each invariant **must name owning leaf(s)** — downstream `/to-implementation` v7+ uses `owned by` to deterministically allocate which leaves' `implementation.md` need a `## Cross-Phase Invariants Honored` entry. Without explicit owners, allocation falls back to content-matching heuristic which has known miss cases.)
 
-- {{e.g., "`mirror_meta` KeyBuilder MUST be composite `(mirror_id, source_tenant)` even though phase 1 single-source — preserves phase-2 multi-source extensibility (from `cdc/design.md ## Deferred`)"}}
+- **Invariant**: {{verbatim text — what current phase must preserve, e.g., "`mirror_meta` KeyBuilder MUST be composite `(mirror_id, source_tenant)` even though phase 1 single-source — preserves phase-2 multi-source extensibility"}}
+  - **Source**: `{{path/to/design.md}} ## Deferred` (or `## Non-Purpose` if cross-iteration)
+  - **Owned by**: [`{{leaf-name-1}}`, `{{leaf-name-2}}`, ...] — in-scope leaves whose implementation embodies this preservation
+  - **Why these owners**: {{1 sentence — what concrete code/schema in these leaves carries the preservation, e.g., "replication-applier owns `mirror_meta` KeyBuilder; table-subscription owns parallel `subscriptions` KeyBuilder"}}
 - ...
+
+**`Owned by` rules:**
+- MUST name ≥ 1 in-scope leaf from `## In-scope leaves` table (out-of-scope leaves can't preserve anything this phase).
+- For invariants spanning multiple leaves (e.g., shared schema), name all relevant leaves.
+- For invariants that just *describe* a constraint but don't require active preservation in any in-scope leaf this phase, surface as Open Question — "should this invariant have a leaf-side guard?" — don't ship phase with unowned invariants.
 
 ## Open questions for this phase
 
