@@ -43,22 +43,43 @@ Each leaf's `implementation.md` is presented at the user checkpoint only when AL
 
 **Fix:** Apply the "won't link without it" test to each entry. Move anything that passes only as "system coupling" out of build-time. If a real cycle remains in build-time after honest classification, the design has a real circular dependency — escalate to `/decompose-design`.
 
-### 8. ADR candidates surfaced
+### 8. ADR candidates surfaced — with qualifier
 
-Review Open Items AND any decision in `## Implementation-Driven Design Changes` against the trigger list in [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md). The shared file defines the 5 default-ADR-worthy categories (persistent schema/wire format, external identifier, user-facing surface, cross-language ABI, novel infrastructure) and the hand-wave failure modes to avoid.
+Review Open Items AND any decision in `## Implementation-Driven Design Changes` against the trigger list in [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md). The shared file defines the 5 default-ADR-worthy categories (persistent schema/wire format, external identifier, user-facing surface, cross-language ABI, novel infrastructure), the hand-wave failure modes to avoid, and the 5-qualifier tagging convention.
 
-**Pass:** Open Items + `## Implementation-Driven Design Changes` reviewed against the category list; qualifiers tagged `[ADR candidate]`; non-qualifiers have explicit named alternatives (not hand-waves like "implementation detail" / "mechanical lock").
+**Pass:** every ADR-candidate item carries exactly one of `[ADR candidate (foundational)]` / `(cross-leaf)` / `(user-facing)` / `(leaf-local)` / `(uncertain)`. Qualifier was picked using the "Picking the qualifier" 5-step decision tree in ADR-TRIGGERS.md. Items dismissed instead of tagged carry explicit named alternatives (not hand-waves like "implementation detail" / "mechanical lock").
 
-**Fail:** Items in any category shipped untagged; OR dismissed without naming two concrete alternatives.
+**Fail:** any of:
+- Bare `[ADR candidate]` without a qualifier — producer must commit to a downstream severity.
+- Multiple qualifiers on one tag — pick the first match per the decision tree.
+- `(leaf-local)` applied to an item that is read or written by another leaf (use `(cross-leaf)` instead).
+- `(uncertain)` used as an escape from picking — must include a "why borderline" one-liner.
+- Items in any category shipped untagged.
+- Dismissals without naming two concrete alternatives.
 
-**Fix:** Tag qualifying items per the convention in ADR-TRIGGERS.md. `[ADR candidate (uncertain)]` is allowed when borderline.
+**Fix:** apply the decision tree in ADR-TRIGGERS.md "Picking the qualifier". When genuinely torn between two qualifiers, pick the higher-severity one (`foundational > cross-leaf > user-facing > uncertain > leaf-local`) — `/grill-with-docs` can downgrade later; silently under-flagging cannot be recovered.
 
-When `[ADR candidate]` items exist, the checkpoint protocol offers to write the ADR via `/grill-with-docs` before declaring leaf `done`.
+When `[ADR candidate (foundational | cross-leaf | user-facing)]` items exist, the checkpoint protocol offers to write the ADR via `/grill-with-docs` before declaring leaf `done`. `(leaf-local)` and `(uncertain)` items do not block `ready` status but surface in `/design-review` as `[ADVISORY]`.
 
 ### 9. Status field matches reality
 **Pass:** `Status: ready` is present and `Blocked on` is absent OR omitted, OR `Status: partial` is present with a non-empty `Blocked on` list.
 **Fail:** Claims `ready` but checks 1-7 had gaps that were papered over; or `partial` with no `Blocked on`.
 **Fix:** Be honest. Partial-with-blockers is the right state when grounding hit limits — surface it instead of forcing a green check.
+
+### 10. Phase-awareness (when PHASE.md exists)
+
+**Pass** (only enforced if `docs/design/PHASE.md` exists at invocation time):
+- Frontmatter has `phase: <N>` matching PHASE.md's `target-phase`.
+- Frontmatter has `phase-status: full` OR `phase-status: partial` matching this leaf's row in PHASE.md `## In-scope leaves`.
+- `## Acceptance Criteria` section contains **only** items listed as in-scope for this leaf in PHASE.md.
+- If `phase-status: partial`, a `## Phase <N+1> Acceptance Criteria (deferred)` section exists listing every deferred item with target phase + 1-line rationale.
+- If any PHASE.md `## Cross-phase invariants honored` entry names this leaf OR a file it modifies, a `## Cross-Phase Invariants Honored` section exists citing that invariant verbatim + 1-line preservation statement.
+
+**Fail:** Any of the above missing or contradicting PHASE.md.
+
+**Fix:** Re-read PHASE.md; ensure frontmatter + Acceptance Criteria + Phase N+1 stub section + Cross-Phase Invariants section all reflect what PHASE.md says about this leaf. Out-of-scope leaves should never reach this check — they shouldn't have `implementation.md` at all this phase.
+
+(This check is a no-op when PHASE.md is absent — single-phase projects or pre-phase invocations skip phase-awareness entirely.)
 
 ## Note on partial leaves
 

@@ -93,7 +93,7 @@ When grounding reveals a new shared type that multiple sibling leaves use (e.g.,
 1. **Grep all sibling design.md files** in the same design tree (under `docs/design/.../children/`) to find every leaf that mentions or uses the type.
 2. **Identify the producer**: the leaf whose `Files to Create` will contain the type's **declaration** (not just usage). Producer ≠ consumer.
 3. **If ambiguous** — two or more leaves' design.md sections claim to "introduce" or "define" the type — do NOT pick one arbitrarily. Two LLM runs will pick differently, producing inverted DAG edges. Instead:
-   - Surface as an Open Item: `[ADR candidate] foundational type ownership: which leaf owns <type>?`
+   - Surface as an Open Item: `[ADR candidate (cross-leaf)] foundational type ownership: which leaf owns <type>?`
    - Defer to the user checkpoint.
 4. **Once ownership is decided**: the producer's `Files to Create` entry marks the type with `(foundational — owned by this leaf, used by: <sibling-list>)`. Every consumer leaf cites this leaf as a build-time dependency, naming the foundational type as the imported symbol.
 

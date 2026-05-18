@@ -6,7 +6,7 @@ Every `design.md` produced by this skill uses this exact structure. Do not inven
 
 ```md
 ---
-spec-version: 1
+spec-version: 5
 produced-by: decompose-design
 produced-at: {ISO 8601 UTC}
 ---
@@ -27,18 +27,46 @@ produced-at: {ISO 8601 UTC}
 
 ## Non-Purpose
 
-- {Concrete thing this module does NOT do}
+(**Hard never-goals** — out of scope across ALL iterations of this project. Distinct from `## Deferred` below. 2–4 items.)
+
+- {Concrete thing this module does NOT do — permanently}
 - {Another one}
-- {2–4 items total}
+
+## Deferred (phase 2+)
+
+(Items in **eventual** project scope, deliberately NOT in this iteration. Each entry MUST carry a **cross-phase invariant**: what does THIS iteration's design need to preserve so a future phase can pick this up without restructuring?)
+
+- **{Item description, ≤ 10 words}** — target phase: `{phase 2 | phase 3 | phase 2+ | unknown}`.  
+  Cross-phase invariant: {one sentence — what this iteration's design / schema / interface must preserve so the deferred work can land cleanly later (e.g. "current `mirror_meta` key must be `(mirror_id, source_id)` composite, not bare `mirror_id`, to allow phase-2 multi-source")}.
+- **{...}** — ...
+
+(Or "None — this iteration is the only intended phase." for single-phase projects.)
+
+**Don't confuse with `## Non-Purpose`**: if you'd consider doing X in a future phase, it's Deferred (capture invariant); if you'd never do X regardless of phase, it's Non-Purpose. The wrong categorization loses information at distill time.
 
 ## Boundary & Interface
 
-Tag every name: `→ <file:line>` (verified), `(new)` (explicitly new), or `(assumption: …)` (unverified).
+(Output of Step A — Imagine the system. Sketch happy-path narrative first: a 3-7 step paragraph reading "X happens → Y processes → Z results". Then list the formal contract below.)
+
+**Happy path (narrative, 3-7 steps):**
+{Prose paragraph describing normal operation. Not a list. Reading it should answer "what does this module do, in time?".}
+
+Tag every name below: `→ <file:line>` (verified), `(new)` (explicitly new), or `(assumption: …)` (unverified).
 
 **Inputs:** {term, tagged} — {desc}
 **Outputs:** {term, tagged} — {desc}
 **Invariants:** {claim, tagged}
-**Error modes:** {error, tagged}
+
+## Error modes
+
+(Output of Step A's anomaly catalogue + Step C's Q11 allocation. Each entry below is one anomaly. Probability tags: `daily` / `monthly` / `quarterly` / `hypothetical-only`.)
+
+- **{anomaly}** — probability: `{tag}`. Trigger scenario: {one-line concrete real-world trigger; required for any non-`hypothetical-only` tag}.
+  - **Owned by:** {child module name from Child Modules below, OR "this module itself"}.
+  - **Placement:** {happy-path | this design.md (acknowledged here, not expanded) | child's implementation.md (acceptance criterion + later step) | Open Question}.
+  - **Handling:** {free via primitive: [ADR-NNNN section X]} OR {one-line implementation hint} OR {"see Open Questions"}.
+
+(Or "None at this level — error modes belong to children." for thin parent modules.)
 
 ## Dependencies
 
@@ -52,10 +80,67 @@ Tag every module name as above.
 
 ## Child Modules
 
-1. **{Child name}** — {one-line purpose}. See [./children/{child-slug}/design.md](./children/{child-slug}/design.md)
-2. **{Child name}** — {one-line purpose}. See ...
+(Output of Step B — Decompose by happy path. Each child carries a Q10 cleanliness block. Q10 fields must all be present; an undecidable field means the child should NOT be proposed — move to `## Open Questions` instead.)
 
-(Or "Leaf — no children." for leaf modules.)
+1. **{Child name}** — {one-line purpose}. See [./children/{child-slug}/design.md](./children/{child-slug}/design.md)
+   - **Cohesion** (Q10): {one sentence — what cohesively belongs inside}.
+   - **Anti-scope** (Q10): {one sentence — what's deliberately not inside}.
+   - **Interface to siblings** (Q10): {one sentence per sibling-pairing — how they talk}.
+   - **Blast radius if wrong** (Q10): {1 leaf | > 1 leaf — resolution: (i) `[ADR candidate (cross-leaf | foundational)]` for <decision>, OR (ii) refactored into this parent, OR (iii) accepted with rationale: <one sentence>}.
+2. **{Child name}** — {one-line purpose}. See ...
+   - **Cohesion** ...
+   - ...
+
+(Or "Leaf — no children." for leaf modules; Q10 block is skipped for leaves since they have no sub-decomposition to gate.)
+
+## Stress-test walks
+
+(Output of Step C — multi-lens stress-test. Each lens probes a different class of hidden cross-leaf decision. Lens output below; STOP rule: anything that fails any lens defaults to `## Open Question`, not "patch the children".)
+
+### Anomaly lens (Q11) → see ## Error modes above
+(Q11 output already structured in `## Error modes` section above — each anomaly carries owning child + probability + placement.)
+
+### Lifecycle lens (Q11a) — MANDATORY
+
+- **First-time bootstrap**: {owning child + 1-sentence coordination story | "Not applicable: <reason>"}
+- **Steady-state upgrade** (v_N → v_N+1): {single-child-upgradeable? wire/persistence backward-compat? | OQ if rollback-unsafe}
+- **Rollback** (v_N+1 → v_N): {backward path exists? | OQ + `[ADR candidate (foundational)]` if rollback-unsafe}
+- **Long-running drift** (months): {what accumulates? owning child for cleanup/GC/quota?}
+- **Sunset / wind-down**: {graceful shutdown story | "Not applicable: <reason>"}
+
+### Evolution lens (Q11b) — STRONGLY RECOMMENDED
+
+3 plausible next features:
+
+1. **{feature description, ≤ 10 words}** — `extend only` | `re-cut children X+Y` | `add new top-level child`. Reason: {≤ 1 sentence}.
+2. **{...}** — ...
+3. **{...}** — ...
+
+(If ≥ 2 of 3 require re-cut → surface as Open Question: decomposition may be over-fit to current spec.)
+
+Or: "Q11b deferred — reason: <one-liner>".
+
+### Observability lens (Q11c) — STRONGLY RECOMMENDED
+
+Per child:
+
+- **{child name}** — Failure signal: {how operator detects this child broke vs sibling}. Correlation: {trace ID / sequence number that ties cross-sibling}. Owned metrics: {1-2 key metrics}.
+- ...
+
+(If any child's failure signal is "operator sees symptom downstream and guesses" → surface as Open Question or ADR candidate for interface widening.)
+
+Or: "Q11c deferred — reason: <one-liner>".
+
+### Concurrency lens (Q11d) — STRONGLY RECOMMENDED when multi-actor
+
+3-5 multi-actor scenarios:
+
+- **{scenario, ≤ 12 words}** — Owning child (serializer / arbitrator): {single-point name + mechanism: mutex / FDB tx / single-leader}. Race risk remaining: {≤ 1 sentence}.
+- ...
+
+(If any scenario has no clear single-owner → surface as Open Question. Concurrency-without-owner = production race bugs.)
+
+Or: "Q11d Not applicable — reason: system is single-actor / strictly batch / etc."
 
 ## Testability
 
@@ -82,6 +167,12 @@ Given {setup}, when {action}, expect {observable outcome}.
 - [ ] Brownfield grounding (a): every Dependencies / Boundary name tagged `→ file:line` / `(new)` / `(assumption)`
 - [ ] Brownfield grounding (b): `(new)` + `(assumption)` items ≤ 50% of named items in this doc
 - [ ] Size budget respected (≤ 150 lines, ≤ 5 children, ≤ 3 nested bullet levels)
+- [ ] Deferred items (if any) each carry a target phase + concrete cross-phase invariant; none are actually never-goals in disguise (those belong in `## Non-Purpose`)
+- [ ] Q10 cleanliness gate passed for every child (cohesion + anti-scope + interface + blast-radius resolution all filled; no child proposed despite fuzzy Q10)
+- [ ] Q11 (anomaly lens) error mode allocation: every entry in `## Error modes` has owning child + probability tag + (for non-hypothetical tags) concrete trigger scenario + placement layer + handling note. No corner case (probability << 1%) elevated to top-level child.
+- [ ] Q11a (lifecycle lens) mandatory walk: all 5 phases (bootstrap / upgrade / rollback / drift / sunset) covered in `## Stress-test walks → Lifecycle` — each is owning-child-named OR explicit "Not applicable: <reason>" OR Open Question
+- [ ] Q11b/c/d (evolution / observability / concurrency lenses) walked OR explicitly deferred with rationale in `## Stress-test walks`. Q11d auto-`Not applicable` only when no multi-actor scenarios exist.
+- [ ] 3-step methodology evidence: happy-path narrative in `## Boundary & Interface` written BEFORE Child Modules; `## Error modes` anomaly catalogue authored at Step A (not back-filled from chosen children); `## Stress-test walks` written AFTER Q10 passed; no silent omission of any Step C lens.
 ```
 
 ## Rules

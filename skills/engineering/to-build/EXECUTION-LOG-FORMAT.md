@@ -12,7 +12,9 @@ After `to-build` executes a leaf, append `## Execution Log` to the leaf's `imple
 ## Execution Log
 
 ### Run: 2026-05-13T14:32:08Z
-Branch: `cdc/fanout-worker` · Commits: `abc1234..def5678` (4 commits)
+Repo: `git@github.com:acme/catalog.git` (working copy `~/workspace/catalog`) · Branch: `cdc/fanout-worker` (off `main`) · Commits: `abc1234..def5678` (4 commits)
+Build env: host toolchain (Go 1.22, gcc 13) · Build method: `make -C catalog_server` · Deploy env: dev cluster · Deploy method: `scripts/dev-cluster up` (smoke only; no staging promotion this run)
+Build context anchored to `IMPLEMENTATION-DAG.md` `## Build context` — matched.
 
 #### Tests run
 - `go test ./catalog/access/ -run TestFanoutWorker` — **PASS** (was `(assumption)` → promote to `(verified)`)
@@ -41,5 +43,6 @@ Branch: `cdc/fanout-worker` · Commits: `abc1234..def5678` (4 commits)
 - **Always include all four subsections** (Tests / Acceptance walk / Drifts / Escalations) even when "None."
 - **Status decision line is mandatory** and must match the `## Leaf Status` written to `IMPLEMENTATION-DAG.md`.
 - **Tag promotion suggestions explicit.** Never silently flip a tag in `implementation.md`'s body; record the suggestion here and let a future `/to-implementation` pass (or human edit) promote it.
-- **Branch + commit range** record so the orchestrator (or `/to-issues`) can correlate runs with PRs.
+- **Repo + branch + commit range** record so the orchestrator (or `/to-issues`) can correlate runs with PRs.
+- **Build-context header is mandatory.** The three header lines (`Repo / Branch / Commits`, `Build env / method / Deploy env / method`, `Build context anchored …`) prove pre-flight check 11 actually ran. A run block missing these is a convergence failure — treat as if the Execution Log weren't written.
 - **Spec version compatibility**: on entry, `/to-build` reads `implementation.md`'s `spec-version` frontmatter per [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md). If lower than what `/to-build` requires (e.g., missing `@ symbol` fingerprints for fingerprint check), refuse and recommend running `/to-implementation` to retrofit before AFK execution.

@@ -1,12 +1,14 @@
 ---
 name: to-implementation
 description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-issues`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
-spec-version: 4
+spec-version: 6
 spec-history:
   v1: initial release
   v2: '@ symbol fingerprints + Convergence Check #8 ADR review + Implementation-Driven Design Changes section'
   v3: 'Depends on split into Build-time / Runtime; cross-language litmus test'
   v4: 'ADR trigger categories + foundational type ownership rules; pipeline-shared/ refactor'
+  v5: 'ADR-candidate tags require qualifier (foundational | cross-leaf | user-facing | leaf-local | uncertain); enables tag-based severity in /design-review (C) check'
+  v6: 'Phase-aware mode — reads `docs/design/PHASE.md` (if present, produced by /phase) and filters work to in-scope leaves only. Out-of-scope leaves skipped (no implementation.md). Partial leaves ground only in-scope acceptance criteria; deferred items stubbed in `## Phase N+1 Acceptance Criteria` section. Cross-phase invariants from PHASE.md referenced in `## Cross-Phase Invariants Honored` section.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity matrix). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter + augment protocol).
@@ -26,7 +28,23 @@ A **leaf** is a `design.md` whose directory has no `children/` subdirectory. A l
 
 Resume = first work-item leaf in BFS order. Empty queue → emit `IMPLEMENTATION-DAG.md` (Step 6) and stop. Never ask the user where to resume — filesystem is authoritative.
 
-Explicit leaf-path argument bypasses the work-item filter (useful for forced re-grounding of a specific leaf).
+Explicit leaf-path argument bypasses the work-item filter (useful for forced re-grounding of a specific leaf). **In Phase-aware mode, explicit leaf-path also bypasses the phase scope filter** — user-explicit work always wins.
+
+### Phase-aware mode
+
+When `docs/design/PHASE.md` exists at invocation time (produced by `/phase`), apply a phase scope filter **before** the work-item check above:
+
+1. **Read PHASE.md** — extract `## In-scope leaves` table (full / partial / status per leaf) + `## Out-of-scope items` per source + `## Cross-phase invariants honored`.
+2. **Out-of-scope leaves** (not appearing in `## In-scope leaves`): skip entirely — no `implementation.md` generated this phase. Will be picked up in a future phase when `/phase` is re-run with new scope.
+3. **Full in-scope leaves**: ground all design.md items normally (no change from phase-agnostic behavior).
+4. **Partial in-scope leaves**: ground ONLY items listed as in-scope under that leaf's row in PHASE.md. Deferred items (acceptance criteria, sub-features) get stubbed in a `## Phase <N+1> Acceptance Criteria (deferred)` section in implementation.md — sketched but not grounded. When `/phase` runs for phase N+1 and promotes them, this skill picks up the stubs.
+5. **Cross-phase invariants**: every in-scope leaf whose implementation may affect a PHASE.md `## Cross-phase invariants honored` entry must include `## Cross-Phase Invariants Honored` in its implementation.md — verbatim citing the invariant + acknowledging how this leaf's `Files to Create` / `Files to Modify` preserve it. Mechanical: grep PHASE.md invariants; if any invariant names this leaf, the leaf's implementation.md must reference it.
+
+**Resume in Phase-aware mode**:
+- Walk BFS as before, but enqueue only leaves matching the in-scope filter (Steps 2-4 above) + the work-item filter (cases 1-4 above).
+- Empty queue → emit `IMPLEMENTATION-DAG.md` filtered to in-scope leaves only; add `phase: <N>` field to DAG frontmatter; note out-of-scope leaves in a `## Out-of-phase leaves` section in the DAG (for future-phase pickup).
+
+When `docs/design/PHASE.md` is **absent**: this skill runs phase-agnostic per pre-v6 behavior — every leaf in tree is a candidate work item. Suitable for single-phase projects or quick grounding before `/phase` runs.
 
 ### Augment, don't rewrite
 
@@ -41,13 +59,13 @@ When a leaf is a work item because of cases 2-4 (the doc already exists), augmen
 
 ### 1. Read context
 
-Read, in order: this leaf's `design.md`, its parent `design.md` (and its parent, up to root), `docs/design/CODEBASE-SURVEY.md`, `CONTEXT.md` if present, `IMPLEMENTATION-DAG.md` if present. Note any `(new)` / `(assumption)` markers from the design — these get extra grounding attention.
+Read, in order: this leaf's `design.md`, its parent `design.md` (and its parent, up to root), `docs/design/CODEBASE-SURVEY.md`, `CONTEXT.md` if present, `IMPLEMENTATION-DAG.md` if present, **`docs/design/PHASE.md` if present** (extract this leaf's status + in-scope items list + applicable cross-phase invariants). Note any `(new)` / `(assumption)` markers from the design — these get extra grounding attention.
 
 ### 2. Per-leaf code grounding (mandatory)
 
 See [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md) for the full protocol. Minimums per leaf: ≥ 3 fresh greps, ≥ 3 file reads (whole file or ≥ 100-line range), ≥ 1 prior-art match identified for `Files to Create`.
 
-For shared types across sibling leaves, follow GROUNDING-PROTOCOL.md "Foundational type ownership" — when ambiguous, surface as `[ADR candidate] ownership` rather than picking arbitrarily.
+For shared types across sibling leaves, follow GROUNDING-PROTOCOL.md "Foundational type ownership" — when ambiguous, surface as `[ADR candidate (cross-leaf)] ownership` rather than picking arbitrarily.
 
 Record findings in `## Code Grounding Log` at the top of `implementation.md`.
 
@@ -81,7 +99,9 @@ Render `implementation.md` inline; offer five options:
 
 ### 6. Emit `IMPLEMENTATION-DAG.md` (after all leaves done)
 
-When the work-item queue is empty, write `docs/design/IMPLEMENTATION-DAG.md` per [DAG-FORMAT.md](./DAG-FORMAT.md). Four sections: topological order, adjacency list + Mermaid, partial leaves, cycles.
+When the work-item queue is empty, write `docs/design/IMPLEMENTATION-DAG.md` per [DAG-FORMAT.md](./DAG-FORMAT.md). Five sections: **build context**, topological order, adjacency list + Mermaid, partial leaves, cycles.
+
+**Build context** is the first section and is required — `/to-build` refuses on missing or blank fields. Capture Target repo (remote + local path), Target branch (trunk + feature-branch convention), Build env + method, Deploy env + method. Don't guess: derive concrete values from `git remote -v`, `CONTEXT.md`, `CODEBASE-SURVEY.md`, observed `Makefile` / CI config / deploy manifests. For any field where no signal exists, **ask the user once** rather than ship a placeholder; for fields that genuinely don't apply (e.g., library leaf with no deploy), record `N/A — <one-line reason>`.
 
 Edges come **only** from each leaf's `### Build-time dependencies` subsection — `### Runtime pairings` are NOT edges. No inference beyond what `implementation.md` states. Cycles must be surfaced explicitly, never silently broken; a cycle in build-time deps after the split is almost always a design problem (or a mis-classified runtime pairing leaking into the build subsection) — escalate via `/decompose-design`.
 
