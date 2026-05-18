@@ -52,6 +52,19 @@ An acceptance criterion can't be unit-tested in the available harness (needs e2e
 - Mark the criterion `[ ]` in acceptance walk with a "test infeasible in unit harness; needs <what>" note.
 - If ≥ 2 criteria are infeasible → flip leaf to `partial`; call out which require integration-env follow-up.
 
+### 6. Build-context drift
+
+The `## Build context` block in `IMPLEMENTATION-DAG.md` is missing, has blank fields, or contradicts what `/to-build` observes in the working copy. Sub-cases:
+
+| Sub-case | Found | Action |
+|---|---|---|
+| **6a. Block missing / blank fields** | no `## Build context`, or one of repo/branch/build/deploy is blank | STOP at pre-flight. Print which fields are missing. Tell user to run `/to-implementation` (or hand-edit) before retrying. |
+| **6b. Wrong repo** | `git rev-parse --show-toplevel` is not the cited target repo / local path | STOP. Never `cd` or `git clone` automatically — the user may have invoked `/to-build` from the wrong working copy. |
+| **6c. Wrong branch** | current branch is not the cited trunk and doesn't match the cited feature-branch convention | STOP. Suggest the expected checkout; never auto-switch — uncommitted work may be on the current branch. |
+| **6d. Env contradiction** | A `Build / Test / Run` command in `implementation.md` requires a different toolchain than the DAG `Build env` says is available (e.g., Docker required vs host-only env, wrong language runtime version) | STOP. The leaf and the tree-level context disagree; either the leaf needs an explicit `# overrides DAG Build context: ...` note, or the DAG block is stale. Surface to user to reconcile. |
+
+**Why STOP, not auto-fix**: silently `git checkout`-ing or cloning could lose uncommitted work, run code against the wrong dependencies, or push to the wrong remote. Build-context drift is a *which universe are we in* question — the agent never decides this on its own.
+
 ## Forbidden moves
 
 - Silently update an anchor without recording in Execution Log
@@ -60,5 +73,7 @@ An acceptance criterion can't be unit-tested in the available harness (needs e2e
 - Skip an acceptance criterion as "not really needed"
 - Invent prior art that doesn't exist to make the implementation feel grounded
 - Pretend `(needs human confirm)` commands worked when they weren't actually run
+- Auto-`git checkout` / `git clone` / `cd` to make a build-context mismatch go away (category 6) — always surface and stop instead
+- Backfill the `## Build context` block in `IMPLEMENTATION-DAG.md` from guesses or `git remote -v` output without the user confirming each field — missing block means STOP, not auto-populate
 
 Each of these is a future-debt landmine. Honesty + STOP is always cheaper than discovery later.

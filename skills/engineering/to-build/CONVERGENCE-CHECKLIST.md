@@ -5,8 +5,8 @@ A leaf is marked `done` in `IMPLEMENTATION-DAG.md`'s `## Leaf Status` **only whe
 ## The checks
 
 ### 1. Pre-flight gates passed
-**Pass:** Hard deps all `done`; fingerprint check ran on every `Files to Modify` entry and either matched or was updated per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md).
-**Fail:** A hard dep missing OR fingerprints not checked.
+**Pass:** Hard deps all `done`; fingerprint check ran on every `Files to Modify` entry and either matched or was updated per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md); `## Build context` anchored (see check 11).
+**Fail:** A hard dep missing OR fingerprints not checked OR build-context anchor not verified.
 **Fix:** Resolve prereqs OR re-run pre-flight properly.
 
 ### 2. Tests run via TDD (delegated)
@@ -34,10 +34,10 @@ A leaf is marked `done` in `IMPLEMENTATION-DAG.md`'s `## Leaf Status` **only whe
 **Fail:** Log missing or incomplete.
 **Fix:** Write the log.
 
-### 7. ADR candidates resolved
-**Pass:** No `[ADR candidate]` tags remain in `## Open Items` — each has been written as an ADR (via `/grill-with-docs`) or explicitly downgraded with rationale in the Execution Log.
-**Fail:** Untouched `[ADR candidate]` tags shipped as `done`.
-**Fix:** Decide per candidate. Don't ship hidden architectural decisions.
+### 7. Blocking ADR candidates resolved
+**Pass:** No `[ADR candidate (foundational)]` / `(cross-leaf)` / `(user-facing)` / bare `[ADR candidate]` tags remain in `## Open Items` — each has been written as an ADR (via `/grill-with-docs`) or explicitly downgraded to `(leaf-local)` / `(uncertain)` with named-alternatives rationale per [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) "hand-wave failure mode". `(leaf-local)` and `(uncertain)` tags are advisory and allowed to remain.
+**Fail:** Untouched blocking-qualifier tags (`(foundational)` / `(cross-leaf)` / `(user-facing)` / bare) shipped as `done`.
+**Fix:** Decide per candidate — write ADR, OR formally downgrade with named alternatives, OR (rare) re-classify. Don't ship hidden architectural decisions.
 
 ### 8. Tag promotions / corrections suggested
 **Pass:** Each `(assumption)` / `(needs human confirm)` command that actually ran has a tag promotion (or correction) note in the Execution Log.
@@ -56,10 +56,15 @@ A leaf is marked `done` in `IMPLEMENTATION-DAG.md`'s `## Leaf Status` **only whe
 **Fail:** DAG not updated.
 **Fix:** Update the DAG; echo next ready leaf for `/loop` or user.
 
+### 11. Build context anchored
+**Pass:** `## Build context` block in `IMPLEMENTATION-DAG.md` was read in pre-flight; every field (Target repo, Target branch, Build env, Build method, Deploy env, Deploy method) is concrete or explicitly `N/A — <reason>`; the working copy matches the cited repo + branch; the Execution Log records `repo@branch, build=…, deploy=…` for this run.
+**Fail:** Block missing / blank fields / repo or branch mismatch / Execution Log missing the build-context line.
+**Fix:** Stop. Route via [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md) category 6 — user fixes `IMPLEMENTATION-DAG.md` (typically via `/to-implementation`) or checks out the right repo/branch. Don't auto-fill or auto-switch.
+
 ## Allowed status combinations
 
 | Status | When |
 |---|---|
-| `done` | All 10 checks pass (or #9 skipped honestly) |
-| `partial` | Checks 1, 3, 5, 6, 10 pass; some `[!]` / `[ ]` in acceptance with reasons |
-| `blocked` | A drift escalation triggered (categories 2, 3, 4 in DRIFT-PROTOCOL) — leaf waits on upstream skill action |
+| `done` | All 11 checks pass (or #9 skipped honestly) |
+| `partial` | Checks 1, 3, 5, 6, 10, 11 pass; some `[!]` / `[ ]` in acceptance with reasons |
+| `blocked` | A drift escalation triggered (categories 2, 3, 4, 6 in DRIFT-PROTOCOL) — leaf waits on upstream skill action |

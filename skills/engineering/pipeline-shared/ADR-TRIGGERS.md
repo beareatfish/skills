@@ -14,7 +14,7 @@ Past field experience (cdc project, spec v3 → v4 transition): LLM judgment of 
 
 ## Default-ADR-worthy categories
 
-Any decision touching one of these is presumed condition 1 = true. Tag `[ADR candidate]` unless you can explicitly argue away both condition 2 (surprising) AND condition 3 (alternatives) — with named alternatives, not hand-waves.
+Any decision touching one of these is presumed condition 1 = true. Tag `[ADR candidate (<qualifier>)]` per the "Tagging convention" section below — pick the qualifier using the 5-step decision tree — unless you can explicitly argue away both condition 2 (surprising) AND condition 3 (alternatives) with named alternatives, not hand-waves.
 
 ### 1. Persistent schema / wire format
 SQL DDL, FDB key layout, binary encoding (chunk headers, message framing), file format on object storage, protobuf field numbers, on-disk serialization. **Once data is written under this format, change requires migration.**
@@ -73,14 +73,42 @@ A clear "yes" to all three → tag. A "no" to any → it's a normal implementati
 
 ## Tagging convention
 
+Every ADR-candidate tag MUST carry exactly one qualifier. The qualifier tells downstream skills (`/design-review`, `/to-build`) how to triage the item.
+
+| Tag form | When to use | Downstream severity |
+|---|---|---|
+| `[ADR candidate (foundational)]` | Category 1 (persistent schema / wire format / FDB key layout / on-disk format) or category 4 (cross-process ABI / IDL / shared header). **Once written, change requires migration.** | `[BLOCKING]` |
+| `[ADR candidate (cross-leaf)]` | Multiple leaves are producer/consumer of the same decision (e.g. an RPC namespace owned by leaf A but consumed by leaves B, C, D). Coordination cost — even if each leaf could absorb a change, doing it across leaves is expensive. | `[BLOCKING]` |
+| `[ADR candidate (user-facing)]` | Category 3 (CLI / GUC name / REST endpoint / exported API / error-recovery semantics that operators or downstream consumers observe). **Deprecation has user-visible cost.** | `[BLOCKING]` |
+| `[ADR candidate (leaf-local)]` | Implementation strategy contained within one leaf — in-memory cache policy, lease-vs-poll choice, internal data structure, in-process sync mechanism. The decision **doesn't outlive this leaf's commit**; future maintainers can change it without coordinating. | `[ADVISORY]` |
+| `[ADR candidate (uncertain)]` | Borderline cases. Could be category 5 (novel infrastructure) but might just be a new *instance* of an existing pattern (see Litmus test). Tuning defaults that may turn out to be foundational. | `[ADVISORY]` |
+
+### Format
+
 ```
-- **[ADR candidate]** {Open Item title}: {which of the 5 categories matches, in one phrase}
-- **[ADR candidate (uncertain)]** {Open Item title}: {why borderline}
+- **[ADR candidate (<qualifier>)]** {Open Item title}: {which of the 5 categories matches, OR the leaf-local / uncertain rationale}
 ```
 
-Tagged items must be resolved before a leaf can be declared `Status: ready`:
-- Write the ADR via `/grill-with-docs` (canonical path) — places it under `docs/adr/000N-slug.md`
-- OR explicitly downgrade with the alternatives-and-rationale write-up above, recorded in Execution Log or Open Items
+### Picking the qualifier
+
+Apply in this order — stop at the first match:
+
+1. **Will the decision be visible in FDB keys, on-disk bytes, RPC messages, or shared headers?** → `(foundational)`.
+2. **Will the decision be read or written by ≥ 2 leaves?** → `(cross-leaf)`.
+3. **Will operators / SQL clients / CLI scripts see a name, value, or behavior change?** → `(user-facing)`.
+4. **Is the decision a borderline category-5 / novel-infrastructure call, or a tuning default whose ADR-worthiness is genuinely unclear?** → `(uncertain)`.
+5. **Otherwise** (purely internal implementation strategy contained to this leaf) → `(leaf-local)`.
+
+### Backwards compatibility
+
+Tags **without a qualifier** (`[ADR candidate]` bare) appear in pre-v5 `implementation.md` files. Downstream skills treat the bare form as `[BLOCKING]` (presumed foundational). To disambiguate, run the producing skill (`/to-implementation`) to retrofit qualifiers — augment-don't-rewrite, no content rework.
+
+### Resolution paths
+
+Tagged items must be resolved before a leaf can be declared `Status: ready` OR, in the case of `(leaf-local)` / `(uncertain)`, explicitly accepted as advisory:
+- Write the ADR via `/grill-with-docs` (canonical path) — places it under `docs/adr/000N-slug.md`.
+- OR for `(uncertain)` only: explicitly downgrade with the alternatives-and-rationale write-up (named alternatives + rejection reasons, see "hand-wave failure mode" above), recorded in Execution Log or Open Items.
+- OR for `(leaf-local)` only: accept as implementer's call; no ADR needed.
 
 ## Hooks from skills
 
@@ -88,5 +116,6 @@ Tagged items must be resolved before a leaf can be declared `Status: ready`:
 |---|---|
 | `/decompose-design` self-grill (planned) | When writing each module's Open Questions, review against this trigger list. Tag in design.md so the implementation phase doesn't have to re-discover. |
 | `/to-implementation` Convergence Check #8 | Review Open Items + `## Implementation-Driven Design Changes` against this list before checkpoint. Tag survivors. |
-| `/to-build` pre-flight | Refuse to declare leaf `done` if any `[ADR candidate]` tag remains unresolved. |
+| `/to-build` pre-flight | Refuse to declare leaf `done` if any blocking-qualifier tag (`(foundational)` / `(cross-leaf)` / `(user-facing)` / bare) remains. `(leaf-local)` and `(uncertain)` are advisory and allowed to remain. |
+| `/design-review` (C) check | Severity per qualifier: `(foundational)` / `(cross-leaf)` / `(user-facing)` / bare → `[BLOCKING]`; `(leaf-local)` / `(uncertain)` → `[ADVISORY]`. Only `[BLOCKING]` contributes to verdict's "N blocking signals" tally. |
 | `/grill-with-docs` ADR offering | Use the matched category as the first-paragraph framing of the ADR's Context section. |

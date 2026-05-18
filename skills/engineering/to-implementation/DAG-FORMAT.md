@@ -7,6 +7,19 @@ Produced by `to-implementation` Step 6 when all leaves are converged. Lives at `
 ```md
 # Implementation DAG — <root feature>
 
+## Build context
+
+(Tree-wide anchor. `/to-build` reads this in pre-flight and refuses on mismatch. Per-leaf overrides — if a leaf targets a different repo / branch / env — go in that leaf's `implementation.md` under `## Build / Test / Run` with an explicit note.)
+
+- **Target repo**: `git@github.com:acme/catalog.git` (local path on dev: `~/workspace/catalog`)
+- **Target branch**: `main` (feature branches: `cdc/<leaf-name>` off `main`)
+- **Build env**: host toolchain — Go 1.22, gcc 13, `make` (no Docker required). Verified on macOS 14 + Ubuntu 22.04.
+- **Build method**: `make -C catalog_server` (server) and `go build ./...` (plugins). CI uses `.github/workflows/ci.yml`.
+- **Deploy env**: dev cluster via `scripts/dev-cluster up` (single-node FDB + catalog binary). Staging via Helm chart `charts/catalog`. No prod deploy from this branch policy.
+- **Deploy method**: `helm upgrade --install catalog charts/catalog -n catalog-staging` for staging; dev is local-only.
+
+(Each field must be either concrete or explicitly `N/A` with one-line reason — `N/A — library leaf, no deploy` is acceptable, blank is not.)
+
 ## Topological order
 
 (Blocker-first. `/to-issues` should publish in this order so each `Blocked by` references a real issue.)
@@ -58,3 +71,4 @@ None.
 - Adjacency edges come **only** from each leaf's `### Build-time dependencies` subsection — `### Runtime pairings` entries are **not** edges and do not appear in the DAG. No inference beyond what implementation.md files state.
 - Cycles must be surfaced explicitly — silently dropping a back-edge to break a cycle is forbidden. A cycle is always a real design problem.
 - Partial leaves stay in the topological order at their natural position; the orchestrator decides whether to skip or wait.
+- **Build context is required**, not optional. `/to-build` refuses any leaf whose `IMPLEMENTATION-DAG.md` is missing the `## Build context` block or has blank fields. The block is the single source of truth for *where this design's code lives* and *how it gets built and deployed*; without it AFK execution can't verify it is operating on the right repo / branch / environment.
