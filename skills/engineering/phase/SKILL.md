@@ -1,9 +1,10 @@
 ---
 name: phase
 description: User-driven phase scoping for a decomposed design tree — decides which Q11/Q11a-d items (anomalies, lifecycle phases, observability surface, concurrency scenarios) ship in the current phase (MVP, phase 2, phase 3, ...) vs deferred to later. Sits between `/decompose-design` (which produces the full multi-phase design tree) and `/grill-with-docs` + `/to-implementation` (which only work the current phase's scope). Outputs `docs/design/PHASE.md` listing in-scope items + out-of-scope deferral plan. Re-run between phases — previous `PHASE.md` is auto-archived to `docs/archive/phases/PHASE-<date>-phase<N>.md`. User-heavy (9:1) — LLM proposes default classification per item using probability + criticality heuristics, user makes the call at checkpoint. Use after `/decompose-design` finishes, before `/grill-with-docs`, or whenever a phase ships and the next phase needs scoping. Invoke as `/phase` or when user mentions "MVP scope", "phase 1 / phase 2", "delivery phasing", "what ships first", "ship slice".
-spec-version: 1
+spec-version: 2
 spec-history:
   v1: initial release
+  v2: 'Cross-phase invariants now require explicit `owned by` field (≥ 1 in-scope leaf name) — closes v1 gap where invariants naming shared decisions (RPC namespace / ADR name) got missed by /to-implementation per-leaf grep allocation. v1 PHASE.md still readable by v7+ to-implementation via content-matching fallback.'
 ---
 
 Shared protocols: [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on emitted PHASE.md + version-skew detection on input design tree).
@@ -115,7 +116,20 @@ User reviews leaf classification at this step (smaller than item-level, faster).
 
 ### Step 5 — Compile PHASE.md
 
-Fill [PHASE-FORMAT.md](./PHASE-FORMAT.md). Sections: Frontmatter → Phase definition → Success criteria → In-scope items grouped by source (Q11/Q11a/c/d) → In-scope leaves → Out-of-scope items grouped by source → Out-of-scope leaves → Cross-phase invariants (harvested from design.md `## Deferred` sections referencing this phase or later) → Reviewer signoff slot.
+Fill [PHASE-FORMAT.md](./PHASE-FORMAT.md). Sections: Frontmatter → Phase definition → Success criteria → In-scope items grouped by source (Q11/Q11a/c/d) → In-scope leaves → Out-of-scope items grouped by source → Out-of-scope leaves → Cross-phase invariants (harvested from design.md `## Deferred` sections referencing this phase or later, **each with explicit `owned by` field**) → Reviewer signoff slot.
+
+**Sub-step 5a — Assign `owned by` per cross-phase invariant** (v2+):
+
+For each invariant harvested from design.md `## Deferred`:
+
+1. **LLM proposes default owners**: scan invariant text for clues — names a specific schema / key / interface / file → identify which in-scope leaf owns that artifact. Cross-reference Step 4's in-scope leaves table.
+2. **Heuristics for hard cases**:
+   - Invariant names a shared decision (RPC namespace, ADR ID, persistent schema) → owner is the leaf(s) that *implement* it, not the leaf(s) that *consume* it.
+   - Invariant spans producer + consumer (e.g., wire format affects both endpoints) → name both; they each need to honor it.
+   - Invariant describes architectural constraint with no clear implementer → surface as Open Question rather than ship with phantom ownership.
+3. **User checkpoint per invariant**: present default `owned by` proposal + invariant text + Why-these-owners rationale. User adjusts (add / remove / re-allocate).
+
+**This sub-step is the v2 fix for the v1 allocation gap**: invariants that only name shared decisions (e.g., "ADR-0006 `gpdb-replication.*` namespace transport-independent") got missed by per-leaf grep in to-implementation v6 because no leaf name appeared in the invariant text. Explicit `owned by` makes the allocation deterministic.
 
 ### Step 6 — Archive previous PHASE.md if exists
 

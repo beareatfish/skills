@@ -34,10 +34,10 @@ PHASE.md is emitted and skill exits only when ALL boxes tick. One unchecked box 
 **Fail:** Status missing, OR `partial` leaf doesn't enumerate which items in-scope.
 **Fix:** Cross-check leaf items against the in-scope-items list; tag accordingly.
 
-### 7. Cross-phase invariants harvested
-**Pass:** `## Cross-phase invariants honored` lists every cross-phase invariant from design tree `## Deferred` sections that's relevant to current phase (i.e., where the deferred work happens in this phase's NEXT phase). Each entry cites source design.md path.
-**Fail:** Design tree has `## Deferred` items with invariants but PHASE.md doesn't surface them — risks `to-implementation` locking out future-phase extensions.
-**Fix:** Re-walk design tree's `## Deferred` sections; surface relevant invariants.
+### 7. Cross-phase invariants harvested + owned-by allocated
+**Pass:** `## Cross-phase invariants honored` lists every cross-phase invariant from design tree `## Deferred` sections that's relevant to current phase. Each entry has all 4 fields populated: **Invariant** (verbatim text) + **Source** (design.md path) + **Owned by** (≥ 1 in-scope leaf name from `## In-scope leaves` table) + **Why these owners** (one-sentence rationale tying owners to specific code/schema embodying preservation).
+**Fail:** Design tree `## Deferred` items missing from PHASE.md OR any invariant has empty/missing `Owned by` OR `Owned by` names out-of-scope leaves OR `Why these owners` is vague ("preserves invariant" without naming specifics).
+**Fix:** Re-walk design tree `## Deferred` sections; for each invariant, run Step 5a per [SKILL.md](./SKILL.md) — LLM propose owners + user confirms at checkpoint. If an invariant truly has no in-scope owning leaf this phase, **surface as Open Question** ("should this invariant have a leaf-side guard, or accept phantom preservation?") rather than shipping with empty `Owned by`.
 
 ### 8. Previous PHASE.md properly archived (iteration ≥ 2)
 **Pass:** If iteration ≥ 2: previous PHASE.md at `docs/design/PHASE.md` moved to `docs/archive/phases/PHASE-<previous-date>-phase<N-1>.md`. For iteration 1: no archive needed; archive dir lazy-created on first phase rollover.

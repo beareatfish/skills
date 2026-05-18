@@ -1,7 +1,7 @@
 ---
 name: to-implementation
 description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-issues`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
-spec-version: 6
+spec-version: 7
 spec-history:
   v1: initial release
   v2: '@ symbol fingerprints + Convergence Check #8 ADR review + Implementation-Driven Design Changes section'
@@ -9,6 +9,7 @@ spec-history:
   v4: 'ADR trigger categories + foundational type ownership rules; pipeline-shared/ refactor'
   v5: 'ADR-candidate tags require qualifier (foundational | cross-leaf | user-facing | leaf-local | uncertain); enables tag-based severity in /design-review (C) check'
   v6: 'Phase-aware mode — reads `docs/design/PHASE.md` (if present, produced by /phase) and filters work to in-scope leaves only. Out-of-scope leaves skipped (no implementation.md). Partial leaves ground only in-scope acceptance criteria; deferred items stubbed in `## Phase N+1 Acceptance Criteria` section. Cross-phase invariants from PHASE.md referenced in `## Cross-Phase Invariants Honored` section.'
+  v7: 'Cross-phase invariant allocation switched from per-leaf grep heuristic to explicit `owned by` field consumption (phase v2+ PHASE.md). For each PHASE.md invariant''s owned-by list, every named leaf MUST carry the invariant in its `## Cross-Phase Invariants Honored` section. Legacy phase v1 PHASE.md (no owned-by field) falls back to v6 content-matching with warning surfaced to user.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity matrix). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter + augment protocol).
@@ -38,7 +39,7 @@ When `docs/design/PHASE.md` exists at invocation time (produced by `/phase`), ap
 2. **Out-of-scope leaves** (not appearing in `## In-scope leaves`): skip entirely — no `implementation.md` generated this phase. Will be picked up in a future phase when `/phase` is re-run with new scope.
 3. **Full in-scope leaves**: ground all design.md items normally (no change from phase-agnostic behavior).
 4. **Partial in-scope leaves**: ground ONLY items listed as in-scope under that leaf's row in PHASE.md. Deferred items (acceptance criteria, sub-features) get stubbed in a `## Phase <N+1> Acceptance Criteria (deferred)` section in implementation.md — sketched but not grounded. When `/phase` runs for phase N+1 and promotes them, this skill picks up the stubs.
-5. **Cross-phase invariants**: every in-scope leaf whose implementation may affect a PHASE.md `## Cross-phase invariants honored` entry must include `## Cross-Phase Invariants Honored` in its implementation.md — verbatim citing the invariant + acknowledging how this leaf's `Files to Create` / `Files to Modify` preserve it. Mechanical: grep PHASE.md invariants; if any invariant names this leaf, the leaf's implementation.md must reference it.
+5. **Cross-phase invariants (v7+)**: PHASE.md `## Cross-phase invariants honored` entries carry an explicit `Owned by: [leaf-1, leaf-2, ...]` field (phase v2+). For each invariant, every leaf in `Owned by` MUST include `## Cross-Phase Invariants Honored` in its implementation.md — verbatim citing the invariant + 1-sentence `preserved by:` tying preservation to a specific `Files to Create` / `Files to Modify` entry. **Mechanical allocation**: walk PHASE.md invariants forward; for each invariant's `Owned by` list, fan out to those leaves' implementation.md. **Legacy fallback** (PHASE.md phase v1, no `Owned by` field): grep heuristic per v6 — surface warning to user recommending PHASE.md regenerate via phase v2+.
 
 **Resume in Phase-aware mode**:
 - Walk BFS as before, but enqueue only leaves matching the in-scope filter (Steps 2-4 above) + the work-item filter (cases 1-4 above).

@@ -73,7 +73,8 @@ When `[ADR candidate (foundational | cross-leaf | user-facing)]` items exist, th
 - Frontmatter has `phase-status: full` OR `phase-status: partial` matching this leaf's row in PHASE.md `## In-scope leaves`.
 - `## Acceptance Criteria` section contains **only** items listed as in-scope for this leaf in PHASE.md.
 - If `phase-status: partial`, a `## Phase <N+1> Acceptance Criteria (deferred)` section exists listing every deferred item with target phase + 1-line rationale.
-- If any PHASE.md `## Cross-phase invariants honored` entry names this leaf OR a file it modifies, a `## Cross-Phase Invariants Honored` section exists citing that invariant verbatim + 1-line preservation statement.
+- **(v7+ with PHASE.md phase v2+)**: every PHASE.md `## Cross-phase invariants honored` entry whose `Owned by` list contains this leaf MUST appear in this implementation.md's `## Cross-Phase Invariants Honored` section — verbatim invariant text + 1-sentence `preserved by:` statement tied to specific `Files to Create` / `Files to Modify` entry. Mechanical: union(invariants where Owned-by ∋ this leaf) = invariants listed in this leaf's section.
+- **(v7+ with PHASE.md phase v1, legacy)**: content-matching fallback — any invariant naming this leaf, or a file/symbol/decision in this leaf, must appear. Warning surfaced to user recommending PHASE.md regenerate via phase v2+.
 
 **Fail:** Any of the above missing or contradicting PHASE.md.
 
