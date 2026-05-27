@@ -5,13 +5,110 @@ After `to-build` executes a leaf, append `## Execution Log` to the leaf's `imple
 1. Resume cleanly when the leaf was left `partial` or `blocked`
 2. Know which `(assumption)` / `(needs human confirm)` tags should be promoted to `(verified)` next pass
 3. See actual commits / branches that landed this leaf
+4. Read **current cumulative acceptance state** in one place (not piece together from N appended Run blocks)
+
+## Two Run-block shapes
+
+Since v2, Run blocks come in two shapes — `full` and `scoped`. The full shape is the original; the scoped shape was added because real projects routinely run `/to-build` for a narrow purpose (close one carry-over AC, wire one feature) and forcing every such run to re-walk every AC produces busywork + noise.
+
+### Full Run block
+
+Use when this run touches the leaf broadly — initial landing, major refactor, etc. All 4 subsections required:
+
+```md
+### Run: 2026-05-13T14:32:08Z
+Repo: `git@github.com:acme/catalog.git` (working copy `~/workspace/catalog`) · Branch: `cdc/fanout-worker` (off `main`) · Commits: `abc1234..def5678` (4 commits)
+Build env: host toolchain (Go 1.22, gcc 13) · Build method: `make -C catalog_server` · Deploy env: dev cluster · Deploy method: `scripts/dev-cluster up` (smoke only; no staging promotion this run)
+Build context anchored to `IMPLEMENTATION-DAG.md` `## Build context` — matched.
+
+#### Tests run
+- ... (list)
+
+#### Acceptance walk
+- [x] AC1 ... — verified by `TestX`
+- [!] AC2 ... — failed; logged below
+- [ ] AC3 ... — test not written; needs e2e harness
+- (every AC in the leaf — full walk)
+
+#### Drifts encountered
+- ... (or `None`)
+
+#### Escalations
+- ... (or `None`)
+
+#### Status decision: `partial` / `done` / `blocked`
+... (mandatory; must match `IMPLEMENTATION-DAG.md ## Leaf Status`)
+```
+
+### Scoped Run block (v2)
+
+Use when this run targets a known subset of ACs (e.g., closing a single carry-over). Mark with `(scope: AC<n>, AC<m>, ...)` after the timestamp. `#### Acceptance walk` is **optional**; the other 3 subsections remain mandatory. When omitted, the per-AC state lives in the **current-state section** (see below).
+
+```md
+### Run: 2026-05-26T11:05:00Z — (scope: AC3 watermark wire)
+Repo / Branch / Commits ... (header same as full)
+
+#### Tests run
+- ... (only tests relevant to the scoped ACs)
+
+#### Drifts encountered / #### Escalations
+- ... (or `None`)
+
+#### Status decision: `done` (still effective; AC3 carry-over closed)
+6/7 acceptance [x] (was 5/7 — AC3 promoted via current-state section update). 2/7 [ ] unchanged (AC6, AC7 — by-construction-safe).
+```
+
+When a scoped Run runs, the producer **must also update** the `## Acceptance walk — current state` section (below).
+
+## Current-state section (v2 — required when scoped Runs exist)
+
+Lives **outside** any `### Run:` block — as a top-level `## Acceptance walk — current state (<date>)` section at the end of the leaf's `implementation.md`. This is the **authoritative cumulative AC state**, superseding per-Run-block walks.
+
+**Heading name**: canonical is `## Acceptance walk — current state (<date>)`. The historical synonym `## Acceptance walk — consolidated re-verification (<date>)` (used by early-adopter leaves before this spec was written) is accepted as equivalent — consumers detect either via regex `^## Acceptance walk —`. New leaves should use the canonical `current state` form; existing `consolidated re-verification` sections need not be renamed.
+
+Required when ≥ 1 scoped Run exists in the Execution Log; optional otherwise (a leaf with only full Runs can rely on its latest full walk). Producers should add the section on the first scoped Run.
+
+### Format
+
+```md
+## Acceptance walk — current state (2026-05-26)
+
+This section is the **current state of record** for this leaf. It supersedes per-Run `#### Acceptance walk` markers in any `### Run:` block above. Cumulative across all Runs + cross-source evidence (smoke runs cited in `IMPLEMENTATION-DAG.md ## Leaf Status`, ADR amendments) up to the date in the heading.
+
+- [x] **AC1** {criterion verbatim} — verified by `<test-name>` (Run 2026-05-19) AND smoke 4 e2e log {file-or-pointer}
+- [x] **AC2** ... — verified by ...
+- [x] **AC3** ... — verified by `TestGate*` (Run 2026-05-26 scoped wire)
+- [x] **AC4** ... — verified indirectly by `<test>` + Run 2026-05-26 log line
+- [ ] **AC5** ... — partial; by-construction verified in code; explicit fault-inject deferred to `<remediation owner>` (e.g., chaos harness PR)
+- [x] **AC6** ... — verified by 8-step smoke-4 recipe (Run 2026-05-26T15:05)
+- [x] **AC7** ... — promoted 2026-05-26 after re-eval; by-construction-safe per `<code path>`
+- [ ] **AC8** ... — deferred to `<remediation owner>` (e.g., metrics PR)
+
+**Status**: 6/8 `[x]`, 2/8 `[ ]` (AC5 → chaos harness PR; AC8 → metrics PR), 0 `[!]`. **Supersedes**: the per-Run `#### Acceptance walk` markers in Run 2026-05-19 (0/8 [x]) and Run 2026-05-21 (0/8 [x]).
+```
+
+### Rules for the current-state section
+
+- **Single heading per leaf** — `## Acceptance walk — current state (<latest update date>)`. If updated, bump the date in the heading (don't accumulate multiple dated headings).
+- **All in-scope ACs listed** (per `## Acceptance Criteria` section in the leaf). Phase-deferred ACs (in `## Phase N+1 Acceptance Criteria (deferred)`) are NOT listed here — they're in a different section.
+- **Each AC line ends with verification source** — `verified by <test-name>` / `verified by smoke <name>` / `cited in ADR-XXXX amendment` / `by-construction per <code-path>` / `deferred to <remediation owner>` / etc. **No bare `[x]` without source citation.**
+- **Cross-source evidence allowed and encouraged** — citing DAG smoke rows, ADR amendments, sibling-leaf Execution Logs, security review reports, etc. The current-state section is where multi-source verification consolidates.
+- **`**Status**:` summary line is mandatory** — `X/Y [x], Z/Y [ ] (<owners>), W/Y [!]` + an explicit `**Supersedes**: ...` listing which Run-block walks are superseded.
+- **In-place edits allowed** — unlike `### Run:` blocks which are append-only, the current-state section is **the** mutable summary. When new evidence promotes an AC `[ ]` → `[x]`, edit the line in place + bump the section's date heading + add a new sentence to the relevant `### Run:` Status decision (so the history of WHEN the promotion happened is preserved in the Run block, not in this section).
+
+### Anti-patterns
+
+- ❌ Multiple `## Acceptance walk — current state (<date>)` headings accumulating over time. Use one heading, mutate it.
+- ❌ Per-Run `#### Acceptance walk` blocks in scoped Runs that contradict the current-state section. If they exist, the current-state section wins.
+- ❌ `**Status**: line` missing or without `**Supersedes**:` clause. Without this, a reader can't tell whether this section is the latest truth or stale.
+- ❌ AC entries without verification source citation. Even `[ ]` lines must state why (deferred to who / which harness).
 
 ## Template
 
 ```md
 ## Execution Log
 
-### Run: 2026-05-13T14:32:08Z
+### Run: 2026-05-13T14:32:08Z   ← full Run (covers all 8 ACs)
 Repo: `git@github.com:acme/catalog.git` (working copy `~/workspace/catalog`) · Branch: `cdc/fanout-worker` (off `main`) · Commits: `abc1234..def5678` (4 commits)
 Build env: host toolchain (Go 1.22, gcc 13) · Build method: `make -C catalog_server` · Deploy env: dev cluster · Deploy method: `scripts/dev-cluster up` (smoke only; no staging promotion this run)
 Build context anchored to `IMPLEMENTATION-DAG.md` `## Build context` — matched.
@@ -35,14 +132,51 @@ Build context anchored to `IMPLEMENTATION-DAG.md` `## Build context` — matched
 
 #### Status decision: `partial`
 1 `[!]` + 1 `[ ]` in acceptance walk; needs integration-env follow-up before flipping to `done`.
+
+### Run: 2026-05-22T16:00:00Z — (scope: AC1, AC4 from twin-cluster smoke)
+Repo / Branch / Commits / Build env: ... (header same shape)
+
+#### Tests run
+- (smoke commands relevant to AC1 + AC4 only)
+
+#### Drifts encountered
+- None.
+
+#### Escalations
+- None.
+
+#### Status decision: `done` (effective; current-state section updated to 6/8 [x])
+
+## Acceptance walk — current state (2026-05-22)
+
+This section is the current state of record; supersedes per-Run `#### Acceptance walk` markers.
+
+- [x] **AC1** `newReplicationFanoutRoutine` registered ... — verified by `TestFanoutWorker_Register` (Run 2026-05-13) AND twin-cluster smoke (Run 2026-05-22 `ps` output cited)
+- [x] **AC2** Without active subscriber, routine no-ops ... — verified by `TestFanoutWorker_Idle` (Run 2026-05-13)
+- [!] **AC3** OBC step 11 hot path: zero additional FDB writes ... — **could not verify** in unit harness; deferred to integration env (chaos PR)
+- [x] **AC4** Concurrent OBC during fanout ... — verified by twin-cluster smoke 2026-05-22 (event log: 3 concurrent OBC ran; no duplicate outgoing entries; cited in `IMPLEMENTATION-DAG.md ## Leaf Status` "twin-cluster smoke" row notes)
+- ... (more ACs)
+
+**Status**: 2/4 [x], 1/4 [!] (AC3 → chaos PR), 1/4 [ ] (... → ...). **Supersedes**: Run 2026-05-13 walk (2/4 [x], 1 [!], 1 [ ]).
 ```
 
-## Rules
+## Rules (preserved from v1 + v2 additions)
 
-- **One `### Run:` block per `to-build` invocation.** Append, never overwrite. Multiple runs build a history (useful when a leaf goes `partial` → `partial` → `done` over several sessions).
-- **Always include all four subsections** (Tests / Acceptance walk / Drifts / Escalations) even when "None."
-- **Status decision line is mandatory** and must match the `## Leaf Status` written to `IMPLEMENTATION-DAG.md`.
-- **Tag promotion suggestions explicit.** Never silently flip a tag in `implementation.md`'s body; record the suggestion here and let a future `/to-implementation` pass (or human edit) promote it.
-- **Repo + branch + commit range** record so the orchestrator (or `/to-issues`) can correlate runs with PRs.
-- **Build-context header is mandatory.** The three header lines (`Repo / Branch / Commits`, `Build env / method / Deploy env / method`, `Build context anchored …`) prove pre-flight check 11 actually ran. A run block missing these is a convergence failure — treat as if the Execution Log weren't written.
-- **Spec version compatibility**: on entry, `/to-build` reads `implementation.md`'s `spec-version` frontmatter per [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md). If lower than what `/to-build` requires (e.g., missing `@ symbol` fingerprints for fingerprint check), refuse and recommend running `/to-implementation` to retrofit before AFK execution.
+- **One `### Run:` block per `to-build` invocation.** Append, never overwrite. **Canonical header**: `### Run: <ISO-timestamp>`. A descriptive variant `### <ISO-timestamp> — <one-line summary>` is tolerated by consumers (detect via `^### (Run: )?<timestamp>`) and appears in early-adopter leaves, but new runs should emit the canonical `Run:` prefix so the run shape (full vs scoped) is greppable.
+- **Run-block subsection requirements**:
+  - Full Run: **all 4 subsections** (Tests / Acceptance walk / Drifts / Escalations) required — even `None.`
+  - Scoped Run: 3 mandatory (Tests / Drifts / Escalations); `#### Acceptance walk` optional. If omitted, **the current-state section must exist and be updated**.
+- **`(scope: ...)` marker** on Run header is required for scoped Runs. Format: `### Run: <timestamp> — (scope: AC<n>[, AC<m>...])`. Lists AC IDs only; one criterion per ID. `(scope: refactor)` / `(scope: wire-X)` / etc. is allowed for non-AC-targeted runs (e.g., pure refactor with regression assertion) but must explain in `#### Tests run` what was reverified.
+- **Status decision line is mandatory and must match `## Leaf Status` written to `IMPLEMENTATION-DAG.md`.**
+- **Tag promotion suggestions explicit** in Tests-run subsection. Never silently flip a tag in `implementation.md`'s body; record the suggestion in the Run block and let a future `/to-implementation` pass (or human edit) promote it.
+- **Repo + branch + commit range** recorded so the orchestrator (or `/to-issues`) can correlate runs with PRs.
+- **Build-context header is mandatory** in every Run (full or scoped). Same 3 lines as v1.
+- **Spec version compatibility**: on entry, `/to-build` reads `implementation.md`'s `spec-version` frontmatter per [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md). If lower than what `/to-build` requires, refuse and recommend running `/to-implementation` to retrofit before AFK execution.
+- **Current-state section is owned by `/to-build`'s writeback step** when scoped Runs occur. Other skills (e.g., `/verification-overview`) READ this section but do not mutate it.
+- **In-place edits**: only the current-state section may be in-place edited across runs. `### Run:` blocks remain append-only.
+
+## v1 → v2 migration
+
+Pre-existing leaves (v1, no scoped Runs yet) need no migration — their existing per-Run walks remain valid. The current-state section is required **only** when the first scoped Run is added. Renderers (`/verification-overview` v3+) detect the section's presence to know which mode the leaf is in.
+
+If a v1 leaf is being modified by a v2 `/to-build` that introduces a scoped Run, the producer must also write the current-state section in the same `/to-build` invocation — never leave a leaf in the inconsistent state of "scoped Run exists + no current-state section".
