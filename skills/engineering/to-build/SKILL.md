@@ -1,11 +1,12 @@
 ---
 name: to-build
 description: Execute one `implementation.md` leaf in an AFK-disciplined way — verify dependency gates and `@ symbol` fingerprints, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnose`, walk acceptance criteria as a binary checklist, escalate (never silently "make it work") on grounding drift per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md), and write back an Execution Log + update `IMPLEMENTATION-DAG.md`. Use when user wants AFK execution of a leaf produced by `/to-implementation`, mentions "AFK build", "execute leaf", or wraps in `/loop /to-build` for unattended DAG completion.
-spec-version: 3
+spec-version: 4
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
   v2: 'pre-flight Anchor build context step; refuses on missing or mismatched repo/branch/build/deploy block in IMPLEMENTATION-DAG.md; adds drift category 6 + convergence check 11'
   v3: 'ADR-candidate tag qualifier-aware: refuses `done` only on (foundational|cross-leaf|user-facing) or bare tags; allows `done` with (leaf-local)/(uncertain) tags remaining. Requires to-implementation v5+ inputs.'
+  v4: '(post-cdc-dogfood 2026-05-26) Scoped Run blocks allowed — `### Run: <ts> — (scope: AC<n>, ...)` marker; `#### Acceptance walk` becomes optional when scoped. New required `## Acceptance walk — current state (<date>)` top-level section when ≥ 1 scoped Run exists; consolidates per-Run walks + cross-source evidence (DAG smoke rows, ADR amendments); is the authoritative cumulative AC state. /to-build writeback step owns this section (in-place editable, single heading per leaf). See EXECUTION-LOG-FORMAT.md v2.'
 ---
 
 Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (anchor format + drift severity matrix — used by pre-flight fingerprint check). [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on doc reads; consumes `implementation.md` spec-version on entry). [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (refuses leaf `done` when blocking-qualifier `[ADR candidate (foundational|cross-leaf|user-facing)]` or bare `[ADR candidate]` tags remain unresolved; `(leaf-local)` and `(uncertain)` are advisory and don't block `done`).
@@ -69,6 +70,12 @@ After Green + Refactor, walk `## Acceptance Criteria` as a binary checklist:
 
 **No subjective `[x]`.** A criterion has a green test or it doesn't.
 
+### Scope: full vs scoped run (v4)
+
+If this invocation broadly touches the leaf (initial landing, major refactor, etc.) → walk every AC in this Run's `#### Acceptance walk` subsection — the full-Run shape from [EXECUTION-LOG-FORMAT.md](./EXECUTION-LOG-FORMAT.md).
+
+If this invocation targets a known subset of ACs (closing a single carry-over, wiring one feature) → mark the Run header `(scope: AC<n>, ...)`; `#### Acceptance walk` becomes optional; **but then you must update the leaf's top-level `## Acceptance walk — current state (<date>)` section** with the new cumulative state. Don't leave a scoped Run without the current-state section — that creates the staleness gap discovered in the 2026-05-26 cdc dogfood (manifest-file-sync displaying `0/8 [x]` when actual was `6/8 [x]`).
+
 ## Selective triggers
 
 - **ADR write-back**: any Open Item tagged `[ADR candidate (foundational)]` / `(cross-leaf)` / `(user-facing)` / bare `[ADR candidate]` → after Green, invoke `/grill-with-docs` to write the ADR(s) to `docs/adr/`. Don't ship a leaf with unresolved blocking ADR candidates. `(leaf-local)` and `(uncertain)` tags are advisory — leave them in place; they do not block `done`.
@@ -94,7 +101,12 @@ After Green + Refactor, walk `## Acceptance Criteria` as a binary checklist:
 ## Write back
 
 ### Append `## Execution Log` to `implementation.md`
-Per [EXECUTION-LOG-FORMAT.md](./EXECUTION-LOG-FORMAT.md): timestamp + build-context header (repo / branch / commits / build env+method / deploy env+method) + tests + acceptance walk + drifts + escalations + status decision.
+Per [EXECUTION-LOG-FORMAT.md](./EXECUTION-LOG-FORMAT.md): timestamp + build-context header (repo / branch / commits / build env+method / deploy env+method) + tests + (acceptance walk — full Run only) + drifts + escalations + status decision.
+
+### Update `## Acceptance walk — current state` (v4 — when scoped Runs exist)
+If this Run is scoped, also update the leaf's top-level `## Acceptance walk — current state (<date>)` section per [EXECUTION-LOG-FORMAT.md](./EXECUTION-LOG-FORMAT.md). Single heading per leaf — bump the date, edit AC lines in place, refresh the `**Status**:` summary + `**Supersedes**:` clause. This is the **only** section in `implementation.md` that allows in-place edits — Run blocks remain append-only.
+
+If this leaf has zero scoped Runs (all Runs are full), the current-state section is optional; latest full-Run walk is authoritative.
 
 ### Update `IMPLEMENTATION-DAG.md`
 Maintain a `## Leaf Status` section (create on first run if absent). For this leaf write one of:
