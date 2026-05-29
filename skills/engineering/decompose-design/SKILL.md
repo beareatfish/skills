@@ -1,13 +1,15 @@
 ---
 name: decompose-design
 description: Recursively decompose a feature into a hierarchical, ready-for-work design-doc tree under `docs/design/`. Self-grills each module against a fixed question list, pauses at a per-module user checkpoint, and stops when leaves are small enough to feed `/to-implementation`. Use when user wants to decompose a feature into a design tree, prepare a large feature for downstream pipeline skills, mentions "design tree", "decompose design", "hierarchical design doc", or invokes `/decompose-design`.
-spec-version: 5
+spec-version: 7
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
   v2: 'Charter-primed mode — recognizes `docs/design/CHARTER.md` (produced by /distill-design) as a primer for iteration N+1. Sticky ADRs from charter are immutable; Lessons section feeds into self-grill questions.'
   v3: 'Explicit Design principles (3) + Decomposition methodology (3-step: Imagine → Decompose → Stress-test); SELF-GRILL-QUESTIONS adds Q10 (cleanliness gate) and Q11 (error allocation with placement-layer + probability anchoring); CONVERGENCE-CHECKLIST adds 3 corresponding checks.'
   v4: 'Step C expanded from single anomaly lens to multi-lens stress-test: Q11a (lifecycle walk — mandatory) + Q11b (evolution walk) + Q11c (observability walk) + Q11d (concurrency walk). Template adds ## Stress-test walks umbrella section. CONVERGENCE adds checks #11a and #11b for additional lenses.'
   v5: 'Phase-aware decomposition — template adds ## Deferred section (distinct from ## Non-Purpose: deferred = later phase, non-purpose = never). Each deferred item requires a cross-phase invariant. Optional Roadmap-aware mode reads `docs/design/ROADMAP.md` if present. CONVERGENCE check #13 enforces deferred items carry invariants. Phasing = iteration, not separate pre-step.'
+  v6: 'Session handoff trigger — between-module `/handoff` at ≥70% context OR ≥3 modules processed in this session; mirrors `/to-build`''s same-named trigger. Closes the fact-2 (context budget) asymmetry: filesystem-as-substrate already supports cross-session resume via BFS Resume Detection, but recursion was previously single-session implicit. New ## Selective triggers section.'
+  v7: 'Brownfield codebase survey delegated to general-purpose subagent — main context no longer reads `src/` raw; subagent writes `docs/design/CODEBASE-SURVEY.md` (≤100 lines) directly to filesystem, main reads the resulting file once. Closes fact-3 (sub-agent context isolation) gap for the heaviest read step in the skill.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) for `file:line @ symbol` citations. [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) for frontmatter + drift detection. [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) for ADR-worthiness review.
@@ -68,14 +70,24 @@ When a module is a work item because of cases 1-3 (the doc already exists), augm
 
 ## Brownfield pre-step: codebase survey
 
-On a fresh decomposition where source code exists (`src/`, `app/`, `packages/`, etc.), produce `docs/design/CODEBASE-SURVEY.md` (≤ 100 lines) **before** the root self-grill:
+On a fresh decomposition where source code exists (`src/`, `app/`, `packages/`, etc.), produce `docs/design/CODEBASE-SURVEY.md` (≤ 100 lines) **before** the root self-grill.
 
-- Major modules and roles, in `CONTEXT.md` / `CONTEXT-MAP.md` vocabulary if present.
-- Architectural seams the new feature plugs into vs preserves unchanged.
-- Constraints visible only in code: data shapes, framework choices, perf-sensitive paths, existing ADRs.
-- Short "where the new feature will live" hypothesis.
+**Delegate to a general-purpose subagent** (Agent tool, `subagent_type: general-purpose`). The subagent scans the source tree, synthesizes the survey, and **writes** `docs/design/CODEBASE-SURVEY.md` directly (filesystem-as-substrate — main context reads the resulting file once instead of paying the read cost for the raw source tree). Closes fact-3 (sub-agent context isolation) for the heaviest read step in this skill.
 
-Skip on greenfield or when resuming an existing tree. Subsequent self-grills must consult this file for interface / dependency questions.
+Subagent prompt skeleton:
+
+> Produce `docs/design/CODEBASE-SURVEY.md` for the upcoming `/decompose-design` of feature `<feature-name>` with purpose `<one-sentence>`. Scan the source tree (`src/`, `app/`, `packages/`, or equivalent). The file must be ≤ 100 lines and contain:
+>
+> 1. Major modules and roles, in `CONTEXT.md` / `CONTEXT-MAP.md` vocabulary if those files exist.
+> 2. Architectural seams the new feature plugs into vs preserves unchanged.
+> 3. Constraints visible only in code: data shapes, framework choices, perf-sensitive paths, existing ADRs touched.
+> 4. Short "where the new feature will live" hypothesis (1-2 sentences).
+>
+> Add the standard frontmatter (`spec-version: 1`, `produced-by: decompose-design`, `produced-at: <ISO 8601 UTC>`). Write the file; return only "WROTE docs/design/CODEBASE-SURVEY.md, N lines" plus any non-obvious findings worth flagging (≤ 100 words). Do not paste the file contents back.
+
+After the subagent returns, main context reads `docs/design/CODEBASE-SURVEY.md` once. Subsequent self-grills must consult this file for interface / dependency questions.
+
+Skip on greenfield or when resuming an existing tree (the file already exists).
 
 ## Design principles
 
@@ -188,6 +200,10 @@ A module becomes a **leaf** when ANY: convergence passes AND ≤ 1 candidate chi
 When the queue is empty and every `design.md` has a fully ticked convergence check, emit a final summary of leaf paths in BFS order. Recommend the user invoke **`/phase`** next (to scope MVP / current delivery phase) — then `/grill-with-docs` for in-scope ADR candidates → `/to-implementation` for in-scope leaves. This skill does NOT auto-invoke downstream.
 
 For single-phase projects (one shippable scope = entire tree), `/phase` is optional and user can go directly to `/to-implementation`. For any multi-phase project, `/phase` is the natural next step — it consumes the Q11/Q11a-d outputs this skill produces and decides which items ship now.
+
+## Selective triggers
+
+- **Session handoff**: between modules — after the checkpoint completes (step 3), before popping the next module from the work queue (step 4) — if context usage ≥ 70% OR ≥ 3 modules processed in this session → invoke `/handoff` and stop. The next session resumes via Resume Detection's BFS scan; filesystem state is authoritative, no in-context handoff payload needed. Mirrors `/to-build`'s same-named trigger. Rationale: each module costs an 11-question self-grill + full doc render + checkpoint dialogue + (optional) ADR offering via `/grill-with-docs` — order-of-magnitude comparable to a `/to-build` leaf, so the threshold is the same. Tune downward if `/grill-with-docs` is invoked at most modules (then each module is heavier than a to-build leaf).
 
 ## File layout
 
