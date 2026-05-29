@@ -75,13 +75,13 @@ Total hits: <N>  (flip=N1, check=N2, consequence=N3, history=N4)
 - `<leaf-name>` — N hits — leaf status from DAG: `<ready | partial | done>`
 - ...
 
-**Refuse-on-`done`**: If any affected leaf is `done`, the skill halts here. User must `git revert` the leaf's commits + re-decompose before re-invoking `/pivot-design`.
+**Done-layer triage**: If any affected leaf has DAG `Status: done`, the scan does **not** halt here — it hands off to [SKILL.md](./SKILL.md) Step 0.5, which classifies each `done` leaf into `unit-done-feature-branch` / `integration-done` / `shipped` and surfaces the α/β/γ choice to the user. Only `shipped` leaves hard-refuse; `unit-done` / `integration-done` may proceed via β (override + annotate).
 ```
 
 ## Rules
 
 - **No hits → refuse.** The decision keyword + synonyms must produce ≥ 2 hits before Step 1 starts; otherwise the skill is too heavy for the change.
-- **`done` leaf → refuse.** Already-committed code is beyond `/pivot-design` scope; surface clearly.
+- **`done` leaf → triage via Step 0.5, not refuse.** DAG `Status: done` is not binary (see SKILL.md Step 0.5). Only `shipped` (merged to `main` + user-facing) hard-refuses; `unit-done-feature-branch` and `integration-done` route through the α/β/γ user choice.
 - **Snippet truncation must preserve the matching token.** If the keyword is at column 80, slide the window so the keyword is visible.
 - **Synonyms are user-supplied.** The skill prompts: "What other terms should I search? (e.g., for 'applier-process-placement': `Mirror Engine bgworker`, `catalog_extension`, `MirrorApplierLauncher`)". This is a deliberate human-in-the-loop step — automatic synonym expansion produces too much noise.
 - **No code grep.** This skill is design-doc / ADR scoped. Code references are caught later by `/to-implementation`'s own fingerprint check.

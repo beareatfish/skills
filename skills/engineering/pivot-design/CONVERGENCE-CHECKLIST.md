@@ -9,10 +9,10 @@ The pivot log is written and the skill exits only when ALL boxes tick. One unche
 **Fail:** Scan skipped an artifact type, OR total hits < 2 (insufficient blast radius — pivot-design is overkill).
 **Fix:** Re-run Step 0 with the missing source(s) included. If hits < 2 → abort `/pivot-design`; do the change inline.
 
-### 2. No affected leaf is `done`
-**Pass:** Every leaf appearing in the blast radius's `implementation.md` hits has `Status: ready` or `partial` in `IMPLEMENTATION-DAG.md`'s `## Leaf Status`.
-**Fail:** Any leaf is `done`.
-**Fix:** Halt. `done` means code was produced; reversal requires `git revert` first. Surface to user; recommend re-entering after revert.
+### 2. Done-layer triage performed; no `shipped` leaves in scope
+**Pass:** For each affected leaf, Step 0.5 has classified the done-layer (`design-locked` / `unit-done-feature-branch` / `integration-done` / `shipped`). Pivot log frontmatter has `gate-decision` ∈ {`normal-path`, `override-unit-done`, `override-integration-done`} AND a one-line `gate-rationale`. The "## Done-gate triage" section in the pivot log has one row per affected leaf.
+**Fail:** Any affected leaf classified as `shipped` (merged to `main` AND user-facing). OR `gate-decision: strict-refuse` — skill should have exited at Step 0.5, not reached convergence. OR the triage table is missing / placeholders unfilled.
+**Fix:** If `shipped`: halt. User must `git revert` first; recommend re-entering after revert. If triage missing: re-run Step 0.5 and re-emit pivot log.
 
 ### 3. ADR-first gate passed (Step 1)
 **Pass:** The new ADR file exists, Status = `Accepted`, contains `## Decision` + `## Rationale` (with ≥ 2 named alternatives) + `## Consequences`.
@@ -40,7 +40,7 @@ The pivot log is written and the skill exits only when ALL boxes tick. One unche
 **Fix:** Run `/design-review` once before invoking `/pivot-design` next time, OR run it now and use that as pre-pivot baseline (note in pivot log that the baseline was retroactive).
 
 ### 8. Pivot log frontmatter + body complete (Step 6)
-**Pass:** `docs/design/pivots/<date>-<slug>.md` exists with frontmatter (spec-version, produced-by, produced-at, decision-keyword, new-adr, superseded-adrs, affected-leaves, reviewer-signoff) and all 7 body sections (TL;DR, New ADR, Blast radius, Supersession metadata, Design.md edits, Leaves re-grounded, Drift deltas, Open items, Reviewer signoff slot).
+**Pass:** `docs/design/pivots/<date>-<slug>.md` exists with frontmatter (spec-version, produced-by, produced-at, decision-keyword, new-adr, superseded-adrs, affected-leaves, gate-decision, gate-rationale, reviewer-signoff) and all body sections present (TL;DR, New ADR, Blast radius, Done-gate triage, Supersession metadata, Design.md edits, Leaves re-grounded, Drift deltas, Open items, Reviewer signoff slot).
 **Fail:** Any frontmatter field unset, OR any body section missing.
 **Fix:** Re-emit pivot log from template. Missing data (e.g., reviewer not yet signed) keeps the slot empty — that's legitimate, but the slot must be present.
 
