@@ -1,15 +1,16 @@
 ---
 name: to-build
 description: Execute one `implementation.md` leaf in an AFK-disciplined way — verify dependency gates and `@ symbol` fingerprints, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnose`, walk acceptance criteria as a binary checklist, escalate (never silently "make it work") on grounding drift per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md), and write back an Execution Log + update `IMPLEMENTATION-DAG.md`. Use when user wants AFK execution of a leaf produced by `/to-implementation`, mentions "AFK build", "execute leaf", or wraps in `/loop /to-build` for unattended DAG completion.
-spec-version: 4
+spec-version: 5
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
   v2: 'pre-flight Anchor build context step; refuses on missing or mismatched repo/branch/build/deploy block in IMPLEMENTATION-DAG.md; adds drift category 6 + convergence check 11'
   v3: 'ADR-candidate tag qualifier-aware: refuses `done` only on (foundational|cross-leaf|user-facing) or bare tags; allows `done` with (leaf-local)/(uncertain) tags remaining. Requires to-implementation v5+ inputs.'
   v4: '(post-cdc-dogfood 2026-05-26) Scoped Run blocks allowed — `### Run: <ts> — (scope: AC<n>, ...)` marker; `#### Acceptance walk` becomes optional when scoped. New required `## Acceptance walk — current state (<date>)` top-level section when ≥ 1 scoped Run exists; consolidates per-Run walks + cross-source evidence (DAG smoke rows, ADR amendments); is the authoritative cumulative AC state. /to-build writeback step owns this section (in-place editable, single heading per leaf). See EXECUTION-LOG-FORMAT.md v2.'
+  v5: 'Prelude OBL sweep step — reads pipeline-shared/OBLIGATIONS.md and discharges rows owned by to-build (currently OBL-01 DAG Layer field + OBL-02 stale-DAG-after-pivot refuse). Path A: Run-block `#### Status decision` no longer carries N/M totals; current-state section mandatory for any Run (full or scoped). See EXECUTION-LOG-FORMAT.md v3.'
 ---
 
-Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (anchor format + drift severity matrix — used by pre-flight fingerprint check). [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on doc reads; consumes `implementation.md` spec-version on entry). [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (refuses leaf `done` when blocking-qualifier `[ADR candidate (foundational|cross-leaf|user-facing)]` or bare `[ADR candidate]` tags remain unresolved; `(leaf-local)` and `(uncertain)` are advisory and don't block `done`). [../pipeline-shared/RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #3 (ADR-candidate qualifier on commit) + #4 (Execution Log freshness on session stop) shift to-build's CONVERGENCE #6/#7 left from "next pre-flight" to "commit/session end".
+Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (anchor format + drift severity matrix — used by pre-flight fingerprint check). [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on doc reads; consumes `implementation.md` spec-version on entry). [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (refuses leaf `done` when blocking-qualifier `[ADR candidate (foundational|cross-leaf|user-facing)]` or bare `[ADR candidate]` tags remain unresolved; `(leaf-local)` and `(uncertain)` are advisory and don't block `done`). [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — prelude sweep discharges OBL-01 (DAG `Layer` field) + OBL-02 (stale-DAG-after-pivot refuse). [../pipeline-shared/RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #3 (ADR-candidate qualifier on commit) + #4 (Execution Log freshness on session stop) shift to-build's CONVERGENCE #6/#7 left from "next pre-flight" to "commit/session end".
 
 # To Build
 
@@ -18,6 +19,13 @@ Execute one `implementation.md` leaf with AFK discipline. **Most work is delegat
 **One invocation = one leaf.** For tree-wide AFK, wrap with `/loop /to-build`.
 
 ## Pre-flight
+
+### Obligation sweep (v5)
+
+Read [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md). Select rows where `Owner(s)` includes `to-build`. Currently:
+
+- **OBL-02 first** — if latest pivot log frontmatter `dag-regen-deferred-until` past date AND DAG `produced-at` < pivot log `produced-at` → **refuse main flow** with the discharge action's surface message; user runs `/to-implementation` DAG emission to clear.
+- **OBL-01 second** — for each leaf in DAG `## Leaf Status` with `Layer != shipped`, run the trigger check (`git log -1 --format=%H -- <each Files-to-Modify/Create path>` reachable from `main`). For passing leaves, write back `Layer: shipped` to that DAG row. git unreachable (`.git` missing / no `main` ref / path missing) → skip that leaf + warn; main flow continues.
 
 ### Resolve the leaf
 - Explicit path arg → use that leaf directory.

@@ -1,13 +1,14 @@
 ---
 name: phase
 description: User-driven phase scoping for a decomposed design tree — decides which Q11/Q11a-d items (anomalies, lifecycle phases, observability surface, concurrency scenarios) ship in the current phase (MVP, phase 2, phase 3, ...) vs deferred to later. Sits between `/decompose-design` (which produces the full multi-phase design tree) and `/grill-with-docs` + `/to-implementation` (which only work the current phase's scope). Outputs `docs/design/PHASE.md` listing in-scope items + out-of-scope deferral plan. Re-run between phases — previous `PHASE.md` is auto-archived to `docs/archive/phases/PHASE-<date>-phase<N>.md`. User-heavy (9:1) — LLM proposes default classification per item using probability + criticality heuristics, user makes the call at checkpoint. Use after `/decompose-design` finishes, before `/grill-with-docs`, or whenever a phase ships and the next phase needs scoping. Invoke as `/phase` or when user mentions "MVP scope", "phase 1 / phase 2", "delivery phasing", "what ships first", "ship slice".
-spec-version: 2
+spec-version: 3
 spec-history:
   v1: initial release
   v2: 'Cross-phase invariants now require explicit `owned by` field (≥ 1 in-scope leaf name) — closes v1 gap where invariants naming shared decisions (RPC namespace / ADR name) got missed by /to-implementation per-leaf grep allocation. v1 PHASE.md still readable by v7+ to-implementation via content-matching fallback.'
+  v3: 'Step 1b auto-harvest deferred items from 4 canonical containers (design.md ## Deferred / impl.md ## Phase N+1 AC / independent ADR phase:N+1 Status:Proposed / E2E-DESIGN ## Uncovered with defer-to-phase-N+1) when scoping phase ≥ 2. Step -1 pre-flight OBL-01 sweep — fills DAG `Layer` field opportunistically; not a phase gate. PHASE.md no longer carries a `## Outcome` section (per PHASE-FORMAT.md anti-patterns); /verification-overview is authoritative for live status.'
 ---
 
-Shared protocols: [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on emitted PHASE.md + version-skew detection on input design tree).
+Shared protocols: [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on emitted PHASE.md + version-skew detection on input design tree). [OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — Step -1 prelude sweeps OBL-01 (DAG `Layer` field) opportunistically.
 
 # Phase
 
@@ -41,6 +42,14 @@ Partition the decomposed design tree's stress-test outputs (Q11 anomalies, Q11a 
 
 ## Process
 
+### Step -1 — Obligation sweep (v3)
+
+Read [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md). Select rows where `Owner(s)` includes `phase`. Currently:
+
+- **OBL-01** — for each leaf in DAG `## Leaf Status` with `Layer != shipped`, run trigger (git reachability on `Files to Modify` + `Files to Create` paths). For passing leaves, write `Layer: shipped` to DAG row. git unreachable → skip + warn; phase main flow continues regardless (phase doesn't gate on Layer — VERIFICATION icons are the closure signal).
+
+This sweep is opportunistic, not a gate. `/phase` proceeds whether or not OBL-01 fires.
+
 ### Step 0 — Pre-flight
 
 - Verify design tree exists + every leaf has design.md.
@@ -60,6 +69,26 @@ BFS the design tree. For each design.md, extract:
 Q11b evolution items are skipped (they're inherently out-of-current-phase by definition — they describe hypothetical future features in `## Deferred`).
 
 Build a flat list of all phase-able items, each tagged with its source (Q11/Q11a/c/d), source design.md path, and current attributes.
+
+### Step 1b — Auto-harvest deferred items from previous phase (v3, target-phase ≥ 2)
+
+When scoping phase ≥ 2, also harvest items deferred from phase N-1 across 4 canonical containers (see [PHASE-FORMAT.md](./PHASE-FORMAT.md) "Deferred-item containers"):
+
+1. **`design.md ## Deferred` section** in every leaf — architectural deferreds (e.g., "phase-2 加 sinval listener"). Extract bullet text + source design.md path.
+2. **`implementation.md ## Phase N+1 Acceptance Criteria (deferred)`** in every leaf — AC-level deferreds. Extract AC text + source impl.md path. Map AC to the deferring leaf.
+3. **`docs/adr/*.md`** with frontmatter `phase: <target-phase>` AND `Status ∈ {Proposed, Draft}` — decision-level deferreds. Extract ADR ID + title + 1-line decision summary.
+4. **`docs/design/E2E-DESIGN.md ## Uncovered e2e-only AC`** rows tagged `defer-to-phase-<target-phase>` — journey-level deferreds. Extract AC + owning leaf + uncovered rationale.
+
+For each harvested item, render:
+```
+- [harvested from <container>] <item-text> · source: <path>
+```
+
+Aggregate into a single "Items deferred from phase <N-1>" batch that feeds Step 3 user checkpoint alongside the Q11/Q11a/c/d items.
+
+**Producer-side discipline**: when other skills emit a phase-N+1 deferral during phase-N work, they MUST write to one of the 4 containers (NOT into a `## Phase N+1` sketch section inside a phase-N ADR — see ADR-FORMAT.md anti-patterns). `/phase` Step 1b relies on this convention to find items.
+
+**Legacy ADRs without `phase:` frontmatter**: skipped silently from container 3. User should retrofit `phase:` when next touching those ADRs.
 
 ### Step 2 — LLM proposes default phase classification
 
@@ -94,10 +123,10 @@ For each item, suggest in-scope / out-of-scope per these heuristics:
 
 ### Step 3 — User checkpoint, per source-group
 
-Present items in batches (Q11 first, then Q11a, then Q11c, then Q11d). For each batch:
+Present items in batches (Q11 first, then Q11a, then Q11c, then Q11d, then **deferred-harvest batch from Step 1b if target-phase ≥ 2**). For each batch:
 
 - Show the proposed classification + rationale per item
-- User reviews; can: accept default / change to in-scope / change to out-of-scope-phase-N / mark uncertain (defer decision)
+- User reviews; can: accept default / change to in-scope / change to out-of-scope-phase-N / mark uncertain (defer decision) / drop entirely (deferred-harvest items only — when the item is no longer relevant)
 - LLM does NOT push back unless user's choice contradicts a hard constraint (e.g., promoting `Sunset` to phase 1 when no actual deployment exists yet)
 
 After all batches reviewed, user provides:

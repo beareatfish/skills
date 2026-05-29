@@ -147,3 +147,21 @@ based-on:
 - **Cross-phase invariants are carry-from-design.** They originate in design.md `## Deferred` (cross-phase invariant fields). PHASE.md surfaces them for the current phase's awareness; doesn't invent new ones.
 - **Reviewer signoff slot stays empty if no human attested.** Same convention as pivot log; legitimate to ship phase work without signoff if user is the sole reviewer.
 - **Phase definition + success criteria are user-authored.** LLM may propose drafts, but these reflect product/engineering intent and must carry user voice.
+
+## Anti-patterns
+
+- ❌ **`## Phase <N> Outcome` / `## Status summary` section in PHASE.md.** Not in template. PHASE.md is a **scope contract** (in/out items, success criteria, cross-phase invariants), not a live status board. For live "what's been verified" state, read `VERIFICATION.md` (regenerated on demand by `/verification-overview`). Hand-adding an Outcome section creates a stale-snapshot trap — cdc 2026-05-19 froze `manifest-file-sync 0/8` while VERIFICATION's live count was `6/8`. If a frozen snapshot is genuinely needed (e.g., phase-shipping moment), capture in commit message or release note, not PHASE.md.
+- ❌ **Re-running `/phase` to "refresh outcome".** `/phase` is for scope decisions only. Status drift is `/verification-overview`'s lane.
+
+## Deferred-item containers
+
+`/phase` Step 1b harvests deferred items from previous phase across 4 known containers (see phase SKILL.md Step 1b). When producing skills emit phase-N+1 deferrals during phase-N work, route to the appropriate container — not into PHASE.md directly:
+
+| Container | Stores | Producer skill |
+|---|---|---|
+| `design.md ## Deferred` section | Architectural deferred (e.g., "phase-2 加 sinval listener") | `decompose-design`, `to-implementation` grounding |
+| `implementation.md ## Phase N+1 Acceptance Criteria (deferred)` | AC-level deferred | `to-implementation` v6+ (phase-aware mode) |
+| Independent ADR `phase: N+1` `Status: Proposed` | Decision-level deferred | `grill-with-docs` |
+| `E2E-DESIGN.md ## Uncovered e2e-only AC` with `defer-to-phase-N+1` | Journey-level deferred | `to-e2e` Phase B |
+
+**Not a container**: phase-N+1 sketch sections embedded inside phase-N ADRs. See [ADR-FORMAT.md](../grill-with-docs/ADR-FORMAT.md) anti-patterns.

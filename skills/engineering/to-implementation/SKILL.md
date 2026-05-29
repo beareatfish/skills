@@ -1,7 +1,7 @@
 ---
 name: to-implementation
 description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-issues`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
-spec-version: 8
+spec-version: 9
 spec-history:
   v1: initial release
   v2: '@ symbol fingerprints + Convergence Check #8 ADR review + Implementation-Driven Design Changes section'
@@ -11,13 +11,22 @@ spec-history:
   v6: 'Phase-aware mode — reads `docs/design/PHASE.md` (if present, produced by /phase) and filters work to in-scope leaves only. Out-of-scope leaves skipped (no implementation.md). Partial leaves ground only in-scope acceptance criteria; deferred items stubbed in `## Phase N+1 Acceptance Criteria` section. Cross-phase invariants from PHASE.md referenced in `## Cross-Phase Invariants Honored` section.'
   v7: 'Cross-phase invariant allocation switched from per-leaf grep heuristic to explicit `owned by` field consumption (phase v2+ PHASE.md). For each PHASE.md invariant''s owned-by list, every named leaf MUST carry the invariant in its `## Cross-Phase Invariants Honored` section. Legacy phase v1 PHASE.md (no owned-by field) falls back to v6 content-matching with warning surfaced to user.'
   v8: 'Session handoff trigger — between-leaf `/handoff` at ≥70% context OR ≥3 leaves processed in this session; mirrors `/to-build`''s and `/decompose-design` v6''s same-named trigger. Closes the fact-2 (context budget) asymmetry: filesystem-as-substrate already supports cross-session resume via BFS work-item scan, but multi-leaf processing was previously single-session implicit. New ## Selective triggers section.'
+  v9: 'Prelude OBL sweep — reads pipeline-shared/OBLIGATIONS.md and refuses on OBL-02 (stale DAG after pivot defer). DAG `## Leaf Status` emission carries `Layer: unit|shipped` field per OBL-01 (defaults to `unit` on first emission). Step 6 DAG emission writes the field; field is lazy-migrated on existing DAGs by to-build/pivot-design prelude sweeps.'
 ---
 
-Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity matrix). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter + augment protocol). [RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #1 (ANCHOR format) + #2 (spec-version frontmatter) catch malformed `implementation.md` at write time instead of `/to-build` pre-flight.
+Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity matrix). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter + augment protocol). [OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — prelude sweep refuses on OBL-02 (stale DAG after pivot defer); Step 6 DAG emission writes OBL-01 `Layer` field. [RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #1 (ANCHOR format) + #2 (spec-version frontmatter) catch malformed `implementation.md` at write time instead of `/to-build` pre-flight.
 
 # To Implementation
 
 Take leaf `design.md` files and produce sibling `implementation.md` files that AFK Claude Code can directly act on. Every anchor grounded in real code by mandatory grep + read — see [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md).
+
+## Prelude — obligation sweep (v9)
+
+Before resume detection, read [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md). Select rows where `Owner(s)` includes `to-implementation`. Currently:
+
+- **OBL-02** — if latest pivot log frontmatter `dag-regen-deferred-until` past date AND DAG `produced-at` < pivot log `produced-at` → **refuse main flow**; surface "stale DAG from pivot <date>; this skill's Step 6 DAG emission is the discharge — re-running on the same scope clears it".
+
+If the user is invoking `/to-implementation` specifically to discharge OBL-02 (i.e., to re-emit DAG), the refuse self-clears once Step 6 writes the new DAG with a fresher `produced-at` than the pivot log.
 
 ## Resume detection
 

@@ -7,6 +7,7 @@ These files encode cross-cutting concepts that multiple skills consume:
 - **[ANCHOR.md](./ANCHOR.md)** — unified `file:line @ symbol` format for any code citation in any pipeline doc. Drift handling and severity matrix.
 - **[ADR-TRIGGERS.md](./ADR-TRIGGERS.md)** — the 5 default-ADR-worthy decision categories. Consumed by `to-implementation` Convergence Check #8 and (planned) `decompose-design` Open Items review.
 - **[SPEC-VERSION.md](./SPEC-VERSION.md)** — frontmatter versioning protocol for produced docs (`design.md`, `implementation.md`, `IMPLEMENTATION-DAG.md`, etc.). Mechanical drift detection across spec evolutions.
+- **[OBLIGATIONS.md](./OBLIGATIONS.md)** — cross-skill state-sync contracts. Each owning skill runs a prelude sweep on invocation to discharge stale-input drift (e.g., DAG `Layer` field promotion, stale-DAG-after-pivot refuse). Multi-owner allowed; first-to-discharge wins.
 - **[RECOMMENDED-HOOKS.md](./RECOMMENDED-HOOKS.md)** — optional `.claude/settings.json` hooks that shift mechanical convergence checks left (write-time / commit-time / session-end) instead of waiting for next-skill detection. Menu, not mandate — pick by drift history.
 
 ## Why it exists
