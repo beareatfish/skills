@@ -37,8 +37,10 @@ Build context anchored to `IMPLEMENTATION-DAG.md` `## Build context` — matched
 - ... (or `None`)
 
 #### Status decision: `partial` / `done` / `blocked`
-... (mandatory; must match `IMPLEMENTATION-DAG.md ## Leaf Status`)
+... (mandatory; must match `IMPLEMENTATION-DAG.md ## Leaf Status`. **No `N/M` totals in this section** — totals only live in `## Acceptance walk — current state`. Optional narrative may follow the verdict but must not include AC counts.)
 ```
+
+When Full Run completes, the producer must also write/update the leaf's `## Acceptance walk — current state` top-level section (per v3 below). The Run-block `#### Acceptance walk` is the per-Run record (what this Run touched); the current-state section is the cumulative authority.
 
 ### Scoped Run block (v2)
 
@@ -60,13 +62,15 @@ Repo / Branch / Commits ... (header same as full)
 
 When a scoped Run runs, the producer **must also update** the `## Acceptance walk — current state` section (below).
 
-## Current-state section (v2 — required when scoped Runs exist)
+## Current-state section (v3 — required for any leaf with an Execution Log)
 
 Lives **outside** any `### Run:` block — as a top-level `## Acceptance walk — current state (<date>)` section at the end of the leaf's `implementation.md`. This is the **authoritative cumulative AC state**, superseding per-Run-block walks.
 
 **Heading name**: canonical is `## Acceptance walk — current state (<date>)`. The historical synonym `## Acceptance walk — consolidated re-verification (<date>)` (used by early-adopter leaves before this spec was written) is accepted as equivalent — consumers detect either via regex `^## Acceptance walk —`. New leaves should use the canonical `current state` form; existing `consolidated re-verification` sections need not be renamed.
 
-Required when ≥ 1 scoped Run exists in the Execution Log; optional otherwise (a leaf with only full Runs can rely on its latest full walk). Producers should add the section on the first scoped Run.
+**v3 (Path A) — required for any Run** (full or scoped). Earlier v2 made it optional for full-Run-only leaves; v3 makes it mandatory because Full Run prose was carrying drifting `N/M` totals (cdc pull-rpc-handler `5/7 → 6/7 → 5/7` off-by-one propagated through Run prose). Removing `N/M` from Run prose (above) requires the current-state section as the single home for cumulative counts.
+
+Migration: v1/v2 leaves with only full Runs and no current-state section are read in fallback mode by consumers; producers should add the section on next Run.
 
 ### Format
 
@@ -99,9 +103,10 @@ This section is the **current state of record** for this leaf. It supersedes per
 ### Anti-patterns
 
 - ❌ Multiple `## Acceptance walk — current state (<date>)` headings accumulating over time. Use one heading, mutate it.
-- ❌ Per-Run `#### Acceptance walk` blocks in scoped Runs that contradict the current-state section. If they exist, the current-state section wins.
+- ❌ Per-Run `#### Acceptance walk` blocks (scoped or full) that contradict the current-state section. If they exist, the current-state section wins.
 - ❌ `**Status**: line` missing or without `**Supersedes**:` clause. Without this, a reader can't tell whether this section is the latest truth or stale.
 - ❌ AC entries without verification source citation. Even `[ ]` lines must state why (deferred to who / which harness).
+- ❌ **`N/M` totals in Run-block `#### Status decision` prose** (v3 / Path A). Status decision line carries only the verdict (`done` / `partial` / `blocked`) + optional non-numeric narrative. Totals live exclusively in the current-state section's `**Status**: X/Y [x], ...` summary line. This eliminates the propagation channel for off-by-one drift across multiple Runs.
 
 ## Template
 
@@ -175,8 +180,13 @@ This section is the current state of record; supersedes per-Run `#### Acceptance
 - **Current-state section is owned by `/to-build`'s writeback step** when scoped Runs occur. Other skills (e.g., `/verification-overview`) READ this section but do not mutate it.
 - **In-place edits**: only the current-state section may be in-place edited across runs. `### Run:` blocks remain append-only.
 
-## v1 → v2 migration
+## v1 → v2 → v3 migration
 
-Pre-existing leaves (v1, no scoped Runs yet) need no migration — their existing per-Run walks remain valid. The current-state section is required **only** when the first scoped Run is added. Renderers (`/verification-overview` v3+) detect the section's presence to know which mode the leaf is in.
+**v1 → v2**: pre-v2 leaves (no scoped Runs) needed no migration; current-state section was required only on first scoped Run.
 
-If a v1 leaf is being modified by a v2 `/to-build` that introduces a scoped Run, the producer must also write the current-state section in the same `/to-build` invocation — never leave a leaf in the inconsistent state of "scoped Run exists + no current-state section".
+**v2 → v3 (Path A)**: current-state section becomes **mandatory for any Run** (full or scoped). `N/M` totals are removed from Run-block `#### Status decision` prose. Migration:
+- Existing v2 leaves with current-state section: continue normally (already conformant).
+- Existing v2 leaves without current-state section: producers add it on next Run. Until then, consumers fall back to latest Run-block walk (existing tolerance per `/verification-overview` Step 1a).
+- New leaves: write current-state section on first Run.
+
+Renderers tolerate all three eras (latest Run walk → current-state section → both).

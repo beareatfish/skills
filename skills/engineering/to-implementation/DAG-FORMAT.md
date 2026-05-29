@@ -30,6 +30,15 @@ Produced by `to-implementation` Step 6 when all leaves are converged. Lives at `
 4. pull-rpc-handler
 5. ...
 
+## Leaf Status
+
+(One row per leaf. `Layer: unit | shipped` per [OBLIGATIONS.md OBL-01](../pipeline-shared/OBLIGATIONS.md) — keeps git-state ↔ DAG consistent. Lazy-fill: leaves without `Layer` default to `unit` until OBL-01 sweep promotes them.)
+
+| Leaf | Status | Layer | Updated | Notes |
+|---|---|---|---|---|
+| subscriber-registry | done | unit | 2026-MM-DDT... | ... |
+| ... | ... | ... | ... | ... |
+
 ## Adjacency list
 
 - subscriber-registry → (none)
@@ -72,3 +81,4 @@ None.
 - Cycles must be surfaced explicitly — silently dropping a back-edge to break a cycle is forbidden. A cycle is always a real design problem.
 - Partial leaves stay in the topological order at their natural position; the orchestrator decides whether to skip or wait.
 - **Build context is required**, not optional. `/to-build` refuses any leaf whose `IMPLEMENTATION-DAG.md` is missing the `## Build context` block or has blank fields. The block is the single source of truth for *where this design's code lives* and *how it gets built and deployed*; without it AFK execution can't verify it is operating on the right repo / branch / environment.
+- **`Layer` field on `## Leaf Status` rows** — 2-tier `unit | shipped`. `unit` = code on feature branch only; `shipped` = leaf's `Files to Modify` + `Files to Create` paths' latest commits all reachable from `main`. Promotion handled by [OBLIGATIONS.md OBL-01](../pipeline-shared/OBLIGATIONS.md); legacy rows without `Layer` field default to `unit`. Other layer concepts (e.g., `integration-done`) are internal to `pivot-design` Step 0.5's done-gate triage — they do not live in DAG.

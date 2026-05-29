@@ -1,12 +1,13 @@
 ---
 name: verification-overview
 description: Render a single ≤ 400-line `VERIFICATION.md` answering "what's been built / tested and what hasn't" — a macro status tree (mirrors `docs/design/` with done / effective-done / partial / deferred / blocked icons), an explicit NOT-done block grouped by remediation owner (e2e PR / metrics PR / by-construction-permanent / etc.), and per-leaf cards with tiered density (full / compact / single-line) based on icon. Honors a project-specific `project-policy` declaration (e.g., "partial-with-zero-[!]-and-zero-contract-gaps treated as effective done") that surfaces three-way Status disagreement across Execution Log / DAG / frontmatter rather than silently resolving it. Read-only — extracts from `docs/design/**/design.md`, `docs/design/**/implementation.md` (frontmatter Status, Acceptance Criteria, Execution Log), `docs/design/IMPLEMENTATION-DAG.md`, `docs/design/PHASE.md`; writes only `docs/design/VERIFICATION.md`. Output language matches source docs (CONTEXT.md and root design.md — Chinese / English / mixed). Use when user wants to assess current verification coverage, mentions "what's been tested", "verification report", "what's done vs not done", "acceptance overview", "test coverage view", or invokes `/verification-overview`. Third companion to `/design-review` (mechanical drift) and `/design-overview` (narrative architecture) — same source tree, third reader question.
-spec-version: 4
+spec-version: 5
 spec-history:
   v1: initial draft (in-progress)
   v2: '(post-dogfood) added `✅*` effective-done icon; `project-policy` frontmatter field; NOT-done block grouped by remediation owner; tiered card density (full / compact / single-line); PHASE.md `## Phase 1 Outcome` staleness cross-check; non-leaf DAG rows explicitly out of scope; spec-vs-impl drift markers cross-linked to `/design-review` rather than treated as verification gap; output language matches source docs.'
   v3: '(post-cdc-second-dogfood 2026-05-26) consume `## Acceptance walk — current state (<date>)` top-level section (per /to-build EXECUTION-LOG-FORMAT.md v2) as primary AC-state source; falls back to latest Run-block `#### Acceptance walk` only if section absent. Catches the manifest-file-sync 0/8 → 6/8 staleness bug from earlier v2 dogfood. Run-header tolerance (`### <ts>` variant). Traffic-light + E2E cross-link deferred to v4.'
   v4: '(post-umbrella-catalog-region-cache dogfood 2026-05-27) folds the 4 hand-rescued items into the mechanical spec so a per-spec run is correct + readable without manual fixup. (1) Traffic-light palette 🟢/🟡/🟠/🔴/⚪/◻️/❔ replaces ✅/✅*/⚠/❌/⏸/◯/❓ across Steps 2/4/5/7/11; tiered HEADING level — 🟢 leaves collapse to bullets under one `### 🟢` section, 🟡 use H4, 🟠/🔴/◻️/❔ use H3. (2) Acceptance-criteria counting (Step 1b) handles both `- [ ]` checkbox AND plain `- ` bullet forms, scoped strictly to `## Acceptance Criteria` — never count `## Convergence Check` checkboxes (umbrella miscount 14→6 root cause). (3) E2E-DESIGN.md cross-link in NOT-done block: each `[ ]` AC → `→ J<N>` or `→ 未覆盖`. (4) pre-build trees (mostly ◻️ planned) are a normal render target, not an anomaly.'
+  v5: 'Contract-gap definition tightened. A `[ ]` AC counts as contract-gap (NOT effective-done, leaf icon downgrades 🟡 → 🟠) when its rationale matches a default by-construction keyword AND `E2E-DESIGN.md ## Cross-leaf coverage map` has no paired `Closed by: J<n>` for the AC. Default keyword list: `by-construction` / `single-tx ACID` / `FDB serializable` / `redelivery idempotent` / `cheap fail-fast` / `transparent` / `free via primitive`. `project-policy` frontmatter may override (narrow or widen) the list. Icon derivation in Step 2 now consults E2E-DESIGN.md when present.'
 ---
 
 Shared protocols: [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on emitted VERIFICATION.md; mild version-skew handling). [ANCHOR.md](../pipeline-shared/ANCHOR.md) (any `file:line @ symbol` citation reuses the canonical format).
@@ -91,12 +92,41 @@ For each leaf, derive one icon from the latest Execution Log `Status decision` t
 | Icon | Meaning | Trigger |
 |---|---|---|
 | `🟢 done` | every in-scope criterion verified | `Status decision` literal contains `done` or `ready` AND latest walk all `[x]` AND no `[!]` AND no `[ ]` |
-| `🟡 effective-done` | `[x]/[ ]` mix; `[ ]` items all have rationale; 0 `[!]`; 0 contract gap | `Status decision` contains `done (effective)` OR `done` with `[ ]` present; each `[ ]` carries a stated rationale (`by-construction` / `wrapper-layer-deferred` / `metrics-deferred` / `e2e-only` / `downstream-leaf-scope`) |
-| `🟠 partial` | mechanically same as 🟡 but Status decision is literally `partial`; OR any `[!]` present | `Status decision` literal `partial` AND no `[!]`; OR any `[!]` present regardless of label |
+| `🟡 effective-done` | `[x]/[ ]` mix; `[ ]` items all have rationale; 0 `[!]`; **0 contract gap** (v5) | `Status decision` contains `done (effective)` OR `done` with `[ ]` present; each `[ ]` carries a stated rationale (`by-construction` / `wrapper-layer-deferred` / `metrics-deferred` / `e2e-only` / `downstream-leaf-scope`); AND **contract-gap definition (Step 2a) returns 0 for this leaf** |
+| `🟠 partial` | mechanically `🟡 but contract-gap > 0`; OR Status decision literally `partial`; OR any `[!]` present | `Status decision` literal `partial` AND no `[!]`; OR any `[!]` present regardless of label; OR Step 2a contract-gap > 0 |
 | `⚪ deferred` | the entire leaf is out-of-scope this phase | PHASE.md lists this leaf as deferred AND no Execution Log present |
 | `🔴 blocked` | leaf is gated on an external resolution | `Status: blocked` OR non-empty `Blocked on:` field |
 | `◻️ planned` | implementation.md exists but no Execution Log (designed, not built — the **normal** pre-build state, not an anomaly) | no `## Execution Log` section |
 | `❔ no-coverage` | `## Acceptance Criteria` genuinely empty (0 bullets) | suspicious authoring gap (distinct from ◻️ planned) |
+
+### 2a. Contract-gap definition (v5)
+
+A `[ ]` AC counts as **contract gap** (NOT effective-done) when ANY:
+
+- Rationale matches a **by-construction keyword** AND `E2E-DESIGN.md ## Cross-leaf coverage map` has **no** paired `Closed by: J<n>` for this leaf's AC (the journey would be the empirical complement; absent journey means the by-construction claim has no paired evidence).
+- Rationale matches `deferred to chaos PR` / `deferred to fault-injection harness` AND no corresponding ADR landed (e2e env ADR per `/to-e2e` Phase A).
+
+**Default by-construction keyword list** (case-insensitive substring match in the rationale text):
+- `by-construction`
+- `single-tx ACID`
+- `FDB serializable`
+- `redelivery idempotent`
+- `cheap fail-fast`
+- `transparent` (when used as "transparently safe / X is transparent to ...")
+- `free via primitive`
+
+**Override via `project-policy` frontmatter**: project may narrow (drop keywords) or widen (add keywords) the list. Declaration form in DAG or PHASE.md frontmatter:
+
+```yaml
+project-policy:
+  contract-gap-keywords:
+    add: ["compatible with FDB ACID", "monotonic-by-PG-sequence"]
+    drop: ["transparent"]
+```
+
+If `E2E-DESIGN.md` does not exist (e.g., pre-`/to-e2e` phase), the journey lookup is skipped — by-construction `[ ]` ACs in this state count as **provisional pass** (no contract-gap), but mark such leaves with a footnote in the macro tree: `(provisional 🟡 — pending E2E-DESIGN)`.
+
+**Why this rule exists**: the cdc 2026-05 dogfood showed leaves with `[ ]` AC rationale "by-construction safe" upgraded to effective-done by project policy without ever being exercised by chaos / fault-injection. Pairing the claim with a journey reference forces empirical complement; absent journey = silent gap.
 
 **`🟠` and `🟡` are mechanically equivalent when no `[!]` is present** — the difference is purely a labeling convention in the source. Acknowledge this in the reading guide preamble (Step 4) rather than normalizing it. cdc/phase-1 showed `partial` and `done (effective)` coexisting on leaves with identical underlying shape; surfacing the inconsistency beats papering over it.
 
@@ -211,12 +241,13 @@ Self-check before writing:
 - [ ] Every `⚪` / `🔴` / `❔` icon has a corresponding NOT-done block entry.
 - [ ] **Heading level tracks attention (v4)**: 🟢 leaves are bullets under one `### 🟢` section (not individual H3s); 🟡 use H4 compact cards; 🟠/🔴/◻️/❔ use H3 full/compact.
 - [ ] **AC counting scoped (v4)**: denominator counted from `## Acceptance Criteria` bullets only (plain `- ` OR `- [ ]`); `## Convergence Check` ticks NOT counted. Spot-check 1 leaf's denominator.
+- [ ] **Contract-gap evaluation per Step 2a (v5)**: 🟡 candidates checked against by-construction keyword list × E2E-DESIGN.md coverage map; contract-gap > 0 → downgrade 🟡 → 🟠. Spot-check 1 such leaf if any.
 - [ ] Status icon derivation matches Step 2 for 3 random leaves spot-checked.
 - [ ] Three-way disagreements per Step 3 — only true contradictions render `(stale: ...)`; policy-driven divergences appear as policy notes.
 - [ ] **AC-state source priority honored (v3)**: for every leaf with a `## Acceptance walk — current state` top-level section, that section was used as primary source (not latest Run-block walk). Spot-check 2 leaves.
 - [ ] **E2E-DESIGN cross-link (v4)**: if E2E-DESIGN.md present, every NOT-done `[ ]` AC carries `→ J<N>` / `附带于 J<N>` / `→ 未覆盖` / `→ 不归 E2E-DESIGN.md`. If absent, no arrows.
 - [ ] Non-leaf DAG rows surfaced in `## Cross-cutting work items` (if any), not as leaf cards.
-- [ ] PHASE.md `## Status summary` staleness check executed (Step 8); mismatches in test-mismatch block.
+- [ ] PHASE.md `## Status summary` staleness check executed (Step 8); mismatches in test-mismatch block. **v5 note**: current PHASE-FORMAT.md anti-patterns explicitly forbid `## Outcome` / `## Status summary` sections; Step 8 fires only on legacy PHASE.md still carrying these. On compliant PHASE.md, skip Step 8 silently.
 - [ ] Spec-vs-impl drift language in walk rationales rendered with `→ /design-review` arrow, not as verification gap.
 - [ ] Output language matches `CONTEXT.md` + root `design.md` dominant language.
 - [ ] Line count ≤ 400.

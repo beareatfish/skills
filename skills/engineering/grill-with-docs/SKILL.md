@@ -1,10 +1,11 @@
 ---
 name: grill-with-docs
 description: Grilling session that challenges your plan against the existing domain model, sharpens terminology, and updates documentation (CONTEXT.md, ADRs) inline as decisions crystallise. Use when user wants to stress-test a plan against their project's language and documented decisions.
-spec-version: 2
+spec-version: 3
 spec-history:
   v1: 'initial spec-versioned release; introduces ## Session convergence checklist + visual markers (🔴 GLOSSARY CONFLICT / 🛑 ADR GATE FAILED / ✅ TERM RESOLVED / ✅ ADR GATE PASSED) at key transition points; ADR 3-gate decision now scored + announced before acting (no silent skips)'
   v2: 'dedicated ## Anti-patterns section consolidating 5 ❌ don'ts (顺手 secretary / 顺着用户改 glossary / grep 偷懒 / 滥发 ADR / 一轮问多个); Cross-reference with code now mandates grep when user claims current-code behavior (符合 to-implementation 的 ≥ 3 grep 风格)'
+  v3: 'Pre-ADR-write change-path triage (per ADR-FORMAT.md "ADR ≡ current decision only"): when user proposes amending an existing ADR, route via 3-path question (in-place small fix / new ADR + Supersedes / /pivot-design) before drafting amendment block. Phase context check (PHASE.md scope-aware grill): warn when proposed decision maps to deferred-phase scope; new ADRs require `phase:` frontmatter (legacy ADRs not retrofitted). 6th anti-pattern: ❌ Amendment block to existing ADR.'
 ---
 
 <what-to-do>
@@ -91,6 +92,25 @@ When a term resolves, mark the moment with ✅ **TERM RESOLVED** and update `CON
 
 Don't couple `CONTEXT.md` to implementation details. Only include terms that are meaningful to domain experts.
 
+### Change-path triage before writing (v3)
+
+Per [ADR-FORMAT.md](./ADR-FORMAT.md) "ADR ≡ current active decision". When the user proposes changing or extending a decision recorded in an existing ADR, ask the 3-path question **before** drafting any amendment text:
+
+> "Is this change:
+> (1) **A small fix** — typo, clarification, no Decision change → I edit ADR in-place, commit log records;
+> (2) **A substantive decision change** — different choice, single ADR can express → I draft a **new ADR** with `## Supersedes <old> partial | full`; old ADR's `## Status` gets ≤ 2-line cross-ref pointing at the new one;
+> (3) **A cross-ADR reversal** — change touches ≥ 1 other ADR + you want blast-radius scan + retrofit coordination → exit grill, run `/pivot-design`.
+>
+> Which?"
+
+**Do NOT** append a `## Amendment YYYY-MM-DD` block to the existing ADR. That's the anti-pattern (see below).
+
+Phase context check: read `docs/design/PHASE.md` if present. If user's proposed decision text suggests it targets a phase ≠ current (e.g., "long-term phase-2 升级路径", "future steady-state"), warn:
+
+> "This decision looks like phase <N+1> scope (current PHASE.md target = <N>). Continue as: (a) write as **independent ADR** with `phase: <N+1>` `Status: Proposed` — legitimate deferred-decision record; (b) abort and revisit phase scope first; (c) confirm this IS phase <N> work."
+
+Do not refuse `Proposed` cross-phase ADRs — they are legitimate. Refuse only `Accepted` cross-phase ADRs without explicit confirmation.
+
 ### Offer ADRs sparingly
 
 Only offer to create an ADR when all three are true:
@@ -107,6 +127,8 @@ Score the decision against each criterion explicitly and **announce the result w
 
 If any of the three is missing, decline with a 🛑 marker + a one-sentence reason — never paper over with hand-waving. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
 
+**New ADRs require `phase:` frontmatter** (v3, per ADR-FORMAT.md). The phase = current `PHASE.md target-phase` unless the change-path triage above identified the ADR as `Proposed` cross-phase (then `phase: N+1`). Legacy ADRs without `phase:` frontmatter are NOT retrofitted — only newly written ADRs carry the field.
+
 ## Anti-patterns
 
 The 5 things to **never do** during a grill session — each one is a real failure mode that turns a useful grill into a stenography session or a hand-waved ADR:
@@ -118,6 +140,7 @@ The 5 things to **never do** during a grill session — each one is a real failu
 | **代码 grep 偷懒** — you claim "the code agrees with you" without actually running grep / reading the file | Hallucinated code-agreement is worse than honest "I didn't check" — user trusts a false signal. | Per Cross-reference with code: ≥ 1 grep + 1 read per claim about current-code behavior. If you can't verify, mark as Open Item. |
 | **滥发 ADR** — write the ADR even though the 3-gate is only 2/3 satisfied, with hand-waved "well, it's still useful to record" | Cheap ADRs dilute the ADR surface — future readers stop trusting that ADRs are load-bearing decisions. Once trust is lost, can't be rebuilt. | 🛑 **ADR GATE FAILED** + decline with reason. Tell user what would have to be true for it to pass (e.g., "give me the actual trade-off and we revisit"). |
 | **一轮问多个** — bundle 3 questions in one turn to "save round-trips" | Multi-question turns dilute the user's attention; they answer the easiest and skip the hard ones, and the skipped ones never come back. | Strict one-question-at-a-time per `<what-to-do>`. Park follow-ups in your head; ask after the current Q resolves. |
+| **写 amendment 块塞旧 ADR** — user wants to extend existing ADR, you append `## Amendment YYYY-MM-DD` block instead of triaging change-path | Amendment blocks let ADRs grow into compound documents (cdc ADR-0017 hit 521 lines via this pattern). ADR ≡ current decision only — amendments compound makes it hard to tell what's current. | Run the 3-path triage above before drafting. Small fix → in-place edit + commit. Decision change → new ADR with `## Supersedes` (≤ 2-line cross-ref on old). Cross-ADR → `/pivot-design`. |
 
 These anti-patterns are checked at the convergence step below: before declaring done, walk this table and verify none happened (or if any happened, name them and remediate).
 

@@ -1,14 +1,15 @@
 ---
 name: pivot-design
 description: Coordinate a late-stage architectural reversal across the design pipeline — when a decision baked into `design.md` / `implementation.md` / ADRs / `IMPLEMENTATION-DAG.md` turns out to be wrong and needs flipping. Mechanical coordinator (blast radius scan, ADR supersession bookkeeping, audit log, enforced step order) — does NOT generate design content or write ADR text; judgment work is delegated to user + `/grill-with-docs` + `/to-implementation`. Produces `docs/design/pivots/<YYYY-MM-DD>-<slug>.md` audit trail and adds supersession metadata to affected ADRs. Use when reversing a fundamental decision that touches ≥ 3 artifacts AND ≥ 1 existing ADR needs partial / full supersession; not for small tweaks, not for leaves already `shipped` (merged to `main` AND user-facing) — DAG `Status: done` does NOT block, Step 0.5 triages the done-layer (design-locked / unit-done-feature-branch / integration-done / shipped) and offers α/β/γ. Examples — "applier was supposed to run on engine but should be on catalog server", "we picked the wrong wire format", "module X/Y boundary needs to flip". Invoke as `/pivot-design <decision-keyword>` or when user mentions "reverse this design decision", "architectural pivot", "we got this wrong".
-spec-version: 3
+spec-version: 4
 spec-history:
   v1: initial release
   v2: 'done-layer triage Step 0.5 — `done` no longer hard-refuses, only `shipped` does; gate decision (α/β/γ) recorded in pivot log frontmatter'
   v3: 'Step 0 blast radius scan delegated to Explore subagent — main context receives the structured BLAST-RADIUS-FORMAT output, not raw greps. Closes fact-3 (sub-agent context isolation) gap for the heavy read step. User-supplied synonyms are passed into the subagent prompt.'
+  v4: 'Post-pivot state contract (7 invariants) — Step 4 extended with AC review (mechanical default reset + user override); Step 5 split 5a (DAG regen, HARD — defer only with explicit `dag-regen-deferred-until` expiration ≤ 14 days) + 5b (REVIEW regen, SOFT, deferrable). Step 3 supersession bookkeeping shrinks to ≤ 2-line cross-ref (per ADR-FORMAT.md "ADR ≡ current decision only"). Step 0.5 + Step 5a integrate OBLIGATIONS.md (OBL-01 layer sweep + OBL-02 stale-DAG refuse). Post-pivot resume = zero special path — affected leaves Status=partial → /to-build BFS picks them up.'
 ---
 
-Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format used in blast radius scan). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on emitted pivot log; spec-version checks on inputs). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (the ADR-first gate consults the trigger categories to validate the new ADR matches a real category).
+Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format used in blast radius scan). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on emitted pivot log; spec-version checks on inputs). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (the ADR-first gate consults the trigger categories to validate the new ADR matches a real category). [OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — Step 0.5 prelude sweeps OBL-01 (DAG `Layer` field); Step 5a refuses defer beyond expiration per OBL-02.
 
 # Pivot Design
 
@@ -45,6 +46,13 @@ Coordinate the reversal of an architecturally significant decision after it has 
 
 ## Process
 
+### Step -1 — Obligation sweep prelude (v4)
+
+Read [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md). Select rows where `Owner(s)` includes `pivot-design`. Currently:
+
+- **OBL-02 first** — if latest pivot log frontmatter `dag-regen-deferred-until` past date AND DAG `produced-at` < pivot log `produced-at` → **refuse main flow** with surface message; user runs `/to-implementation` DAG emission to clear before starting a new pivot. (You can't pivot on stale DAG — the blast radius scan needs accurate leaf topology.)
+- **OBL-01** — discharged inline within Step 0.5 (done-gate triage already reads git state per affected leaf).
+
 ### Step 0 — Blast radius scan
 
 Per [BLAST-RADIUS-FORMAT.md](./BLAST-RADIUS-FORMAT.md).
@@ -61,25 +69,25 @@ After the subagent returns, main context reads the scan totals to decide: if tot
 
 Embed the returned scan document verbatim into the pivot log's `## Blast radius` section at Step 6 (no main-context re-derivation).
 
-### Step 0.5 — Done-gate triage
+### Step 0.5 — Done-gate triage (with OBL-01 sweep)
 
 `done` in `IMPLEMENTATION-DAG.md` is **not binary**. For pivot disposition, classify each affected leaf into one of four layers:
 
 | Layer | Meaning | Default disposition |
 |---|---|---|
 | `design-locked` | `design.md` decided, no `implementation.md` written yet (or written but no code) | β / γ — proceed normally; γ skips Step 4 since nothing to re-ground |
-| `unit-done-feature-branch` | DAG `Status: done` (incl. project-policy "partial-with-zero-[!]-and-zero-contract-gaps treated as effective done"); code committed to a feature branch only; no user-facing surface yet | **β recommended** — override gate, annotate, proceed |
+| `unit-done-feature-branch` | DAG row `Status: done, Layer: unit` (incl. project-policy "partial-with-zero-[!]-and-zero-contract-gaps treated as effective done"); code committed to a feature branch only; no user-facing surface yet | **β recommended** — override gate, annotate, proceed |
 | `integration-done` | Phase-N e2e PR landed, but branch not merged to `main` / no user surface | β with explicit warning — override but flag the integration cost |
-| `shipped` | Merged to `main` AND user-facing | **α — hard refuse**; surface revert recommendation |
+| `shipped` | DAG row `Layer: shipped` (per OBL-01) AND user-facing | **α — hard refuse**; surface revert recommendation |
 
 **Classification procedure**, per leaf in the blast radius's `## Affected leaves` block:
 
-1. Read `IMPLEMENTATION-DAG.md` for the leaf's `Status` entry, including any project-policy declaration the project has adopted (consumed by `/verification-overview`'s `project-policy: ...` line, if present).
-2. Probe state:
-   - Is the work-branch merged to `main`? (`git merge-base --is-ancestor HEAD main` — exit 0 means HEAD is reachable from `main` ⇒ merged; or ask user.)
+1. **OBL-01 sweep first** — per [OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md). For each affected leaf with DAG row `Layer != shipped`, run trigger (`git log -1 --format=%H` on each `Files to Modify` / `Files to Create` path, all reachable from `main`). For passing leaves, write back `Layer: shipped`. git unreachable → skip + warn; fall through to manual probe in step 2.
+2. Read `IMPLEMENTATION-DAG.md` for the leaf's `Status` + `Layer` entry, including any project-policy declaration the project has adopted (consumed by `/verification-overview`'s `project-policy: ...` line, if present).
+3. Probe additional state (only when OBL-01 sweep insufficient — e.g., distinguishing `integration-done` from `unit-done`):
    - Is there a "phase-N e2e verification owned by phase-N PR carry-over" marker in the leaf's Acceptance Criteria? → likely `unit-done` or `integration-done`, not `shipped`.
-   - Does the leaf's `implementation.md` Execution Log show user-facing acceptance (smoke tests against the deployed surface)? → `shipped`.
-3. Assign one layer per leaf.
+   - Does the leaf's `implementation.md` Execution Log show user-facing acceptance (smoke tests against the deployed surface)? → `shipped` (cross-check against OBL-01 result).
+4. Assign one layer per leaf.
 
 **Then surface the triage to the user** with the three choices:
 
@@ -110,34 +118,38 @@ For each `needs-flip` hit in design tree files, output a structured suggestion:
 
 **Do NOT auto-edit `design.md`.** Show the suggestions; user edits manually using their judgment. After user signals "done", re-grep to confirm the old decision references are gone (or have been deliberately retained as historical context with a marker like `<!-- pre-pivot reference, see ADR-NNNN -->`).
 
-### Step 3 — ADR supersession bookkeeping
+### Step 3 — ADR supersession bookkeeping (≤ 2-line cross-ref)
+
+Per [ADR-FORMAT.md](../grill-with-docs/ADR-FORMAT.md) — supersession bookkeeping in the **old** ADR stays ≤ 2 lines. Detailed rationale lives in the new ADR or the pivot log (Step 6), not in the old ADR.
 
 For each ADR whose `## Decision` or `## Consequences` references the old behavior, the skill **automatically** writes:
 
 In the **superseded** ADR (e.g., ADR-0009):
 ```markdown
 ## Status
-Accepted — 2026-MM-DD  
-**Partially Superseded by ADR-NNNN (2026-MM-DD)** — see "Cross-references" below for the affected section.
+Accepted — 2026-MM-DD
 
-## Cross-references
-- **ADR-NNNN** (2026-MM-DD): supersedes the `<section name>` decision in this ADR. Reason: <one-line summary from new ADR's Context>.
+**Partial supersession (2026-MM-DD)** — `<section name>` decision 由 [ADR-NNNN §<section>](NNNN-...) 取代; 详 [pivot 2026-MM-DD](../design/pivots/2026-MM-DD-<slug>.md).
 ```
+
+≤ 2 lines + ≤ 1 sentence per claim. **Do not** append `## Amendment YYYY-MM-DD` block, `## Cross-references` section, or multi-paragraph rationale — that's the new ADR's / pivot log's job (per ADR-FORMAT.md anti-patterns).
 
 In the **new** ADR (ADR-NNNN), the skill appends:
 ```markdown
 ## Supersedes
-- **ADR-MMMM (<title>)** — partial: the `<section>` decision only. Other decisions in ADR-MMMM remain in force.
-- **ADR-KKKK (<title>)** — full.
+- **ADR-MMMM** — partial: `<section>` only. 详 [pivot 2026-MM-DD](../design/pivots/2026-MM-DD-<slug>.md).
+- **ADR-KKKK** — full.
 ```
 
-The user has approved the new ADR's content in Step 1; the skill only adds these metadata sections — not the substantive decision text.
+The user has approved the new ADR's content in Step 1; the skill only adds this metadata section — not the substantive decision text.
 
-Full supersession (rare): old ADR's `## Status: Superseded by ADR-NNNN` with no qualifier.
+Full supersession (rare): old ADR's `## Status` adds `Superseded by [ADR-NNNN](NNNN-...) (2026-MM-DD) — 详 pivot ...` line.
 
-### Step 4 — Implementation re-ground trigger
+### Step 4 — Implementation re-ground + AC review (v4 — invariants 3/4/5)
 
-For each affected leaf (extracted from blast radius scan's `implementation.md` hits): invoke `/to-implementation <leaf-path>` to re-ground per the new design. Pass the new ADR ID as context.
+For each affected leaf (extracted from blast radius scan's `implementation.md` hits):
+
+**4a. Re-ground via `/to-implementation`** — invoke `/to-implementation <leaf-path>` with new ADR ID as context.
 
 Enforce that `/to-implementation` writes a **retrofit-pass marker** at the top of `## Code Grounding Log` that explicitly names the pivot:
 
@@ -147,14 +159,43 @@ Enforce that `/to-implementation` writes a **retrofit-pass marker** at the top o
 
 If `/to-implementation` returns `Status: partial` for any leaf (grounding hit a gap) — capture it in the pivot log; the skill continues, but the verdict will note "partial reversal".
 
-### Step 5 — DAG + REVIEW regen
+**4b. AC review (v4 — invariant 4)** — for each currently `[x]` AC in the affected leaf's `## Acceptance walk — current state` section, classify:
 
-Run `/to-implementation`'s DAG emission step (or directly invoke it if already done in Step 4 for the last leaf). Then invoke `/design-review` for a full pass. Compare the new REVIEW.md's drift signal counts against the pre-pivot REVIEW.md — record the deltas in the pivot log:
+- **Default: mechanical reset** — if the AC's verification source (test / `Files to Modify` path / referenced ADR) was touched by Step 2 design edits or Step 4a retrofit → propose **reset `[x]` → `[ ]`** with rationale "evidence invalidated by pivot 2026-MM-DD".
+- **Default: keep** — if not touched → propose keep `[x]`.
+- **User override** — present the proposed per-AC default list inline; user can override any item per-AC. Override default conservatively to "reset" if uncertain.
+
+After AC review, update the leaf's current-state section: bump date heading + apply resets + append a new sentence to relevant `### Run:` Status decision recording the pivot-driven flip (so history preserved per EXECUTION-LOG-FORMAT.md v3 in-place-edit rule).
+
+**4c. Frontmatter Status sync (invariant 5)** — if any AC reset OR new `Files to Modify` / `Files to Create` entry added OR new AC stubbed:
+- impl.md frontmatter `Status` → `partial`
+- otherwise keep current Status
+
+The Status change feeds Step 5a (DAG sync).
+
+### Step 5a — DAG regen (HARD — invariant 6)
+
+Run `/to-implementation`'s DAG emission step. Verify:
+- DAG `## Leaf Status` row for each affected leaf matches the impl.md frontmatter `Status` written in Step 4c (partial vs done).
+- DAG `produced-at` newer than pivot log `produced-at` (so OBL-02 stale-check doesn't fire on next skill invocation).
+
+**Defer is allowed** only with explicit user opt-in:
+- Convergence checklist surfaces the option
+- If deferred, set pivot log frontmatter `dag-regen-deferred-until: <YYYY-MM-DD>` — **max 14 days from today** (project may tighten via `pipeline-config: dag-regen-max-defer-days: N` in CHARTER.md)
+- After expiration date, OBL-02 (per OBLIGATIONS.md) refuses `to-implementation` / `to-build` / next `pivot-design` until DAG regen runs
+
+If `dag-regen-deferred-until` is unset → DAG regen ran cleanly this Step.
+
+### Step 5b — REVIEW regen (SOFT)
+
+Invoke `/design-review` for a full pass. Compare the new REVIEW.md's drift signal counts against the pre-pivot REVIEW.md — record the deltas in the pivot log:
 
 ```
 Pre-pivot:  A=N1 / C blocking=M1 / C advisory=K1 / B=B1 / F=F1
 Post-pivot: A=N2 / C blocking=M2 / C advisory=K2 / B=B2 / F=F2
 ```
+
+REVIEW.md is a terminal snapshot — re-rendered on demand each `/design-review` invocation; not a canonical pipeline input (see [OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) "What's NOT in scope"). **Defer allowed without expiration** — pivot log records `review-regen: deferred` or `review-regen: landed`. Next `/design-review` invocation will re-render on demand.
 
 Expected effects per pivot type are noted as commentary, but the skill doesn't grade them subjectively — it surfaces deltas for human read.
 
@@ -166,10 +207,28 @@ Lazy-create `docs/design/pivots/` directory on first run.
 
 ### Step 7 — Convergence + checkpoint
 
-Run [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md). All boxes tick → render the pivot log inline + offer:
+Run [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md) — 7 invariants. All boxes tick → render the pivot log inline + offer:
 - (a) **Signoff** — reviewer (user or named delegate) initials the signoff line in the pivot log; skill ends.
-- (b) **Issue surfaced** — Step 5's `/design-review` raised a new BLOCKING signal that's a consequence of the pivot; route back through `/grill-with-docs` (for a new ADR) or `/to-implementation` (for re-grounding).
+- (b) **Issue surfaced** — Step 5b's `/design-review` raised a new BLOCKING signal that's a consequence of the pivot; route back through `/grill-with-docs` (for a new ADR) or `/to-implementation` (for re-grounding).
 - (c) **Defer signoff** — pivot log saved without signoff line; user signs off later. Skill stops.
+
+## Post-pivot resume
+
+`/pivot-design` does NOT internally re-execute affected leaves. The contract: after a successful run, 7 invariants hold, leaving the pipeline in a state normal skills can pick up:
+
+- Affected leaves with reset AC → frontmatter `Status: partial` (Step 4c) → DAG `## Leaf Status` row marked `partial` (Step 5a)
+- `/to-build` resume detection (BFS for first non-`done` leaf) naturally picks them up
+- After re-execution lands code, OBL-01 sweep promotes them back to `Layer: shipped` over time
+
+Normal resume path:
+
+```
+/to-build  (or /loop /to-build)  →  BFS picks affected leaves (now partial)
+                                  →  re-execute per new impl.md
+                                  →  done → continue pre-pivot queue
+```
+
+No "Step 8 re-execute" / "Step 9 re-verify" inside `pivot-design`. The pivot's job ends when the 7 invariants hold.
 
 ## Non-goals
 
