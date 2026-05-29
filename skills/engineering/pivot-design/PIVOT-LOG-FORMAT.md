@@ -10,13 +10,15 @@ The literal structure of `docs/design/pivots/<YYYY-MM-DD>-<slug>.md`. **Append-o
 
 ```markdown
 ---
-spec-version: 1
+spec-version: 2
 produced-by: pivot-design
 produced-at: {{ISO 8601 UTC}}
 decision-keyword: {{the handle passed at invocation}}
 new-adr: {{ADR-NNNN-slug}}
 superseded-adrs: [{{ADR-MMMM (partial)}}, {{ADR-KKKK (full)}}]
 affected-leaves: [{{leaf-1}}, {{leaf-2}}, ...]
+gate-decision: {{normal-path | override-unit-done | override-integration-done | strict-refuse}}
+gate-rationale: {{one-line — why this gate decision was chosen (e.g., "leaves on cdc/phase-1 feature branch, not merged to main, no user-facing surface")}}
 reviewer-signoff: {{empty until signed; "user-name (YYYY-MM-DD)" after}}
 ---
 
@@ -36,6 +38,19 @@ reviewer-signoff: {{empty until signed; "user-name (YYYY-MM-DD)" after}}
 {{Embed [BLAST-RADIUS-FORMAT.md](./BLAST-RADIUS-FORMAT.md) output here, OR if > 50 lines, link to `docs/design/pivots/<date>-<slug>-bradius.md`.}}
 
 Total hits: {{N}}  (flip={{N1}}, check={{N2}}, consequence={{N3}}, history={{N4}})
+
+## Done-gate triage (Step 0.5)
+
+(Per-leaf done-layer classification at pivot time. Drives `gate-decision` in frontmatter. See [SKILL.md](./SKILL.md) Step 0.5 for the layer definitions.)
+
+| Leaf | DAG Status | Done layer | Branch | User-facing? |
+|---|---|---|---|---|
+| {{leaf-1}} | {{ready / partial / done}} | {{design-locked / unit-done-feature-branch / integration-done / shipped}} | {{branch-name or `main`}} | {{yes / no}} |
+| ... |
+
+**User choice presented:** α (strict revert) / β (override + annotate) / γ (skip re-ground)
+**Chosen:** **{{α / β / γ}}**
+**Rationale:** {{one-line — mirrors `gate-rationale` in frontmatter; e.g., "all 6 leaves unit-done on cdc/phase-1, no user-facing; revert would discard already-PASSED Hook + GUC + mirror_control verification"}}
 
 ## Supersession metadata installed
 
