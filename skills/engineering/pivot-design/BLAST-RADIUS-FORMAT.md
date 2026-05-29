@@ -2,6 +2,8 @@
 
 Step 0 of `/pivot-design` emits this scan to identify every file that references the old decision. Embedded in the pivot log's `## Blast radius` section; can also be saved standalone as `docs/design/pivots/<date>-<slug>-bradius.md` when very long.
 
+**Execution boundary (v3+)**: the scan procedure below runs in an **Explore subagent** (Agent tool, `subagent_type: Explore`), invoked from [SKILL.md](./SKILL.md) Step 0. Main context provides the keyword + user-supplied synonyms in the subagent prompt; subagent returns the formatted document text. The scan therefore does **not** consume main-context tokens with raw grep output — only the classified summary lands in main context.
+
 ## Scan procedure
 
 For each `decision-keyword` + synonym (user supplies synonyms at invocation):

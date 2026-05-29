@@ -1,10 +1,11 @@
 ---
 name: pivot-design
 description: Coordinate a late-stage architectural reversal across the design pipeline — when a decision baked into `design.md` / `implementation.md` / ADRs / `IMPLEMENTATION-DAG.md` turns out to be wrong and needs flipping. Mechanical coordinator (blast radius scan, ADR supersession bookkeeping, audit log, enforced step order) — does NOT generate design content or write ADR text; judgment work is delegated to user + `/grill-with-docs` + `/to-implementation`. Produces `docs/design/pivots/<YYYY-MM-DD>-<slug>.md` audit trail and adds supersession metadata to affected ADRs. Use when reversing a fundamental decision that touches ≥ 3 artifacts AND ≥ 1 existing ADR needs partial / full supersession; not for small tweaks, not for leaves already `shipped` (merged to `main` AND user-facing) — DAG `Status: done` does NOT block, Step 0.5 triages the done-layer (design-locked / unit-done-feature-branch / integration-done / shipped) and offers α/β/γ. Examples — "applier was supposed to run on engine but should be on catalog server", "we picked the wrong wire format", "module X/Y boundary needs to flip". Invoke as `/pivot-design <decision-keyword>` or when user mentions "reverse this design decision", "architectural pivot", "we got this wrong".
-spec-version: 2
+spec-version: 3
 spec-history:
   v1: initial release
   v2: 'done-layer triage Step 0.5 — `done` no longer hard-refuses, only `shipped` does; gate decision (α/β/γ) recorded in pivot log frontmatter'
+  v3: 'Step 0 blast radius scan delegated to Explore subagent — main context receives the structured BLAST-RADIUS-FORMAT output, not raw greps. Closes fact-3 (sub-agent context isolation) gap for the heavy read step. User-supplied synonyms are passed into the subagent prompt.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format used in blast radius scan). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on emitted pivot log; spec-version checks on inputs). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (the ADR-first gate consults the trigger categories to validate the new ADR matches a real category).
@@ -46,9 +47,19 @@ Coordinate the reversal of an architecturally significant decision after it has 
 
 ### Step 0 — Blast radius scan
 
-Per [BLAST-RADIUS-FORMAT.md](./BLAST-RADIUS-FORMAT.md). Grep all `docs/design/**/*.md` + `docs/adr/*.md` + `CONTEXT.md` (if present) for the decision-keyword AND its synonyms (the user provides the synonyms at invocation; the skill prompts for them). For each hit record: file path, line number, ≤ 60-char snippet, classification (`needs-flip` / `needs-check` / `consequence-only`).
+Per [BLAST-RADIUS-FORMAT.md](./BLAST-RADIUS-FORMAT.md).
 
-Emit a scan report. If total hits = 0 → refuse with "decision keyword not present; check spelling or widen synonyms". If total hits = 1 → refuse with "single hit doesn't warrant /pivot-design; edit in place".
+**Synonym prompt (main context)**: ask the user for synonyms of the decision-keyword. Example: "for `applier-process-placement`, synonyms might be `Mirror Engine bgworker`, `catalog_extension`, `MirrorApplierLauncher`". This step is **deliberately interactive** — automatic synonym expansion produces too much noise.
+
+**Delegate the scan to an Explore subagent** (Agent tool, `subagent_type: Explore`). The subagent runs the grep + classify procedure per [BLAST-RADIUS-FORMAT.md](./BLAST-RADIUS-FORMAT.md) and returns the structured output (the `# Blast Radius — <keyword>` document). Main context receives the classified summary, not raw grep output — closes fact-3 (sub-agent context isolation) for the heavy read step.
+
+Subagent prompt skeleton:
+
+> Perform a blast radius scan for decision keyword `<keyword>` plus synonyms `[<synonym-1>, <synonym-2>, ...]`. Grep `docs/design/**/*.md` + `docs/adr/*.md` + `CONTEXT.md` + `CONTEXT-MAP.md` (if present) + `docs/design/pivots/*.md`. Skip ADRs already `## Status: Superseded` and lines under `<!-- pre-pivot reference -->` markers. Classify each hit per BLAST-RADIUS-FORMAT.md: `needs-flip` / `needs-check` / `consequence-only` / `history`. Return the formatted scan document — sections, totals, affected-leaves block (with DAG `Status` per leaf). Do not write any file; just return the document text. No code grep (this skill is design-doc / ADR scoped).
+
+After the subagent returns, main context reads the scan totals to decide: if total hits = 0 → refuse with "decision keyword not present; check spelling or widen synonyms". If total hits = 1 → refuse with "single hit doesn't warrant /pivot-design; edit in place". Otherwise proceed to Step 0.5.
+
+Embed the returned scan document verbatim into the pivot log's `## Blast radius` section at Step 6 (no main-context re-derivation).
 
 ### Step 0.5 — Done-gate triage
 
