@@ -1,177 +1,225 @@
 ---
 name: distill-design
-description: Clean-restart the design pipeline after accumulated cruft (multiple retrofit passes, repeated grill cycles, persistent drift signals) makes incremental patching costlier than a fresh decomposition. Distills the stable essence — purpose / non-purpose, sticky ADRs, lessons learned from previous iteration's `## Implementation-Driven Design Changes`, cross-cutting ADR candidates that only emerged late — into a `docs/design/CHARTER.md`, archives the old tree to `docs/archive/design/<root>-<YYYY-MM-DD>-iter<N>/` (sibling to `docs/design/` for physical context isolation), then hands off to `/decompose-design` for iteration N+1. ADRs are NOT archived — they persist across iterations and serve as the cross-iteration memory. Use when the design tree has been through ≥ 3 pipeline iterations, accumulated multiple retrofit passes, or has persistent (C) drift signals that grill rounds can't drive down; user judges the cruft has crossed the threshold where rebuild is cheaper than patch. Invoke as `/distill-design` or when user mentions "屎山 / cruft accumulated", "let's restart cleanly", "the docs need a refresh", "too many patches", "fresh decomposition".
-spec-version: 1
+description: Clean-restart the design pipeline after wire-up / e2e churn has overwritten upstream artifacts past the point patches can absorb. Distills the gauntlet-validated essence of iteration N — Proven / Probable / Suspect / Discarded layered classification — into `docs/design/CHARTER.md`, **rewrites the ADR set from 0001 as clean Drafts** stripped of supersession noise (old `docs/adr/` archived intact alongside the design tree), then hands off to `/grill-with-docs` to promote Drafts → Accepted before `/decompose-design` starts iteration N+1. Use when wire-up / e2e surfaced contradictions that overturned upstream decisions, `implementation.md` got purged or reverted across multiple spec versions, and `docs/adr/` accumulated partial-supersede / wording-patch noise that the next iteration's reader shouldn't have to wade through. Invoke as `/distill-design` or when user mentions "屎山 / 推倒重来 / clean restart / 文档充满补丁".
+spec-version: 2
 spec-history:
-  v1: initial release
+  v1: initial release — 4-tier ADR stickiness (Sticky/Reviewable/Deprecate/Reopen), ADRs persisted across iterations, distill was coordinator-only
+  v2: validation-level 4-tier (Proven/Probable/Suspect/Discarded with strict e2e gauntlet criteria); ADRs renumbered from 0001 with old `docs/adr/` archived alongside the design tree; CHARTER organized by validation layer; per-cluster mode (redraft for noisy archives + N:1 merges; pointer for 1:1 clean archives); cluster merge requires topic overlap (wording-patch lineage alone is not sufficient); hand-off sequenced grill → decompose
 ---
 
-Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line` citations in lessons). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on CHARTER.md). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (informs sticky-vs-reviewable ADR classification).
+Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md).
 
 # Distill Design
 
-Reset the design pipeline after accumulated patches have left the working docs harder to read than re-doing them from scratch would be. **Not a code reset** — code (in `done` leaves) is untouched. **Not an ADR reset** — ADRs persist across iterations as the team's institutional memory.
+Reset the design pipeline after **the downstream gauntlet (wire-up → integration → e2e)** has surfaced contradictions that overturned upstream decisions, made implementation throw-away across spec churn, and left `docs/adr/` patched into noise. Distill into the **gauntlet-validated essence** — what survived, what's still untested, what's suspect, what's overturned — then hand off to `/grill-with-docs` to lock the clean ADR set, then `/decompose-design` to start iteration N+1 from a true clean slate.
 
-What this skill does is **extract the stable parts of the current iteration's design knowledge into a CHARTER, archive the current tree to a sibling location (so it doesn't pollute the next iteration's context), then hand control to `/decompose-design` for a clean iteration N+1**.
+**Not a code reset** — code in `done` leaves is untouched. **Not a memory wipe** — the old `docs/adr/` set and old design tree are archived intact (sibling location), reachable for audit; only the working tree is cleaned.
 
-**Coordinator, not generator.** The skill computes the iteration counter mechanically, classifies ADRs by stickiness (LLM-judged, user-adjusted at checkpoint), archives the tree, and writes the CHARTER. It does NOT re-decompose — that's `/decompose-design`'s job, called at the end as a hand-off.
+**Partial generator (v2 shift).** The skill computes the iteration counter, layers ADRs by gauntlet evidence, archives both tree + `adr/`, **and drafts a renumbered ADR set distilled from the old**. Per cluster, that draft is either a full redraft (when archive Decision had noise or cluster is N:1 merge) or a pointer stub (when archive is clean 1:1) — see Step 3. It does NOT promote those Drafts to Accepted — that's `/grill-with-docs`'s job (rewrite, inline, or ratify per cluster mode). It does NOT re-decompose — that's `/decompose-design`. Both called at hand-off.
 
 ## When to use
 
 **Use when ALL three:**
-1. The design tree has been through **≥ 3 distinct pipeline iterations** (multiple `/decompose-design` + `/to-implementation` cycles, OR multiple `/design-review` rounds with repeated grills).
-2. The user judges the cruft has crossed a threshold — incremental fixes are now slower than a rebuild would be. (This skill does **not** set a hard threshold — user decides.)
-3. The team has at least 3-5 sticky ADRs that would carry forward. (Fewer than that and there's no real "memory" to preserve — just start fresh with `/decompose-design`.)
+
+1. The downstream gauntlet (wire-up / integration / e2e) has churned upstream artifacts past the point patches can absorb. Concrete signals (any 2+):
+   - `implementation.md` was purged or reverted ≥ 2 times across the iteration
+   - spec-version (or equivalent) shifted ≥ 3 times within one iteration with retrofit each time
+   - `docs/adr/` has ≥ 3 partial-supersede ADRs OR ≥ 1 full-supersede
+   - `/design-review` keeps surfacing the same cluster of (C) signals across grill rounds
+   - `IMPLEMENTATION-DAG.md ## Partial leaves` stayed > 30% across iterations
+2. The user judges incremental fixes now cost more than rebuild. (Skill does **not** set a hard threshold.)
+3. There is enough validated material to preserve — at least one ADR has wire-up or e2e evidence, OR the architectural spine (root design.md Purpose / Boundary) is judged stable. Without preservable material, just `/decompose-design` from scratch — no charter needed.
 
 **Don't use when:**
-- This is iteration 1 — there's nothing to distill yet; just edit incrementally.
-- The cruft is in one or two leaves only — that's `/revise-design` scope (a local fix), not pipeline reset.
-- One foundational decision is wrong — that's `/pivot-design` scope (single-decision reversal preserves rest of tree).
-- Code in `done` leaves needs to change — distill doesn't touch code; if the new iteration's design invalidates committed code, you'll need to coordinate refactor after distill (out of scope here).
 
-**Optional cruft indicators (heuristics user can consult, not gates):**
-- ≥ 5 retrofit-pass markers accumulated per leaf's `## Code Grounding Log`
-- ADR supersession graph has ≥ 3 partial-supersedes
-- `/design-review` keeps surfacing the same cluster of (C) signals across multiple grill rounds
-- `IMPLEMENTATION-DAG.md ## Partial leaves` count stays > 30% of leaves across iterations
-- DAG `## Cross-cutting ADR candidates` section keeps growing despite ADRs landing
-
-If 2+ indicators hold, distill is likely cheaper than patch.
+- This is iteration 1 with no implementation evidence at all — nothing has been through the gauntlet yet; edit incrementally instead.
+- The cruft is in one or two leaves only — local fix, not pipeline reset.
+- One foundational decision is wrong — that's `/pivot-design` (single-decision reversal preserves the rest).
+- Code in `done` leaves needs to change — distill doesn't touch code; coordinate refactor after distill (out of scope here).
 
 ## Inputs
 
 **Required filesystem state:**
-- `docs/design/<root>/` exists with at least one leaf-level `design.md`.
-- `docs/adr/` exists with at least one `## Status: Accepted` ADR.
+- `docs/design/<root>/` with at least one leaf `design.md`.
+- `docs/adr/` with at least one `## Status: Accepted` ADR.
 
 **Optional:**
-- Previous `docs/design/CHARTER.md` from a prior distill (read for accumulated `## Lessons` to merge).
+- Previous `docs/design/CHARTER.md` (read for accumulated `## Lessons`).
+- `git log` over the iteration's lifecycle — used as lesson source #5 (see [DISTILLATION-RULES.md](./DISTILLATION-RULES.md)).
 
-**No arguments required** — the skill discovers root + iteration number from filesystem.
+**No arguments required for normal mode** — root + iteration discovered from filesystem.
+
+**Optional arguments (dry-run / scoped run)**:
+
+- `working-dir=<path>` — run distill against a different repo than the current cwd. Path is treated as the working-dir root (so it must contain `docs/design/<root>/` + `docs/adr/`). Reads only; no writes outside `output-dir`.
+- `output-dir=<path>` — redirect all writes to this directory instead of the working-dir. **Layout under `output-dir` mirrors the working-dir layout exactly**: CHARTER goes to `<output-dir>/docs/design/CHARTER.md`, new Draft ADR set goes to `<output-dir>/docs/adr/*.md`, archive moves (if Step 6 runs) go to `<output-dir>/docs/archive/design/<root>-<date>-iter<N>/...`. Never flatten to `<output-dir>/CHARTER.md` + `<output-dir>/adr/` — keeping the `docs/` subtree intact lets `diff -r` against the working-dir surface real changes cleanly.
+- `stop-after=stepN` — end the skill after step N (1-7). Subsequent steps skipped; CONVERGENCE-CHECKLIST not run for skipped checks. Typical dry-run: `stop-after=step5` (CHARTER + Draft ADR set written, archive move + hand-off deferred).
+- `no-archive=true` — skip Step 6 archive move even if `stop-after` would otherwise reach it. Equivalent to `stop-after=step5` on the archive dimension; `stop-after` is the more general lever. Use this when the user wants to test Step 7 hand-off semantics without committing to archive.
+- `context=<string>` — operator-provided trigger context (e.g., "spec-version churn + 2 impl.md purges"). Appended to CHARTER frontmatter `based-on` as a dedicated entry `- operator-trigger@<distill timestamp>: <verbatim context>` (see CHARTER-FORMAT.md "operator-trigger entry" rule). Does NOT override the gauntlet-cruft signal scan — both the operator-stated trigger AND the mechanical signal counts get surfaced at Step 0.
+
+**Default (no args)**: working-dir = cwd; output-dir = working-dir (in-place); Step 6 archive move runs; full hand-off prompt at Step 7.
 
 ## Process
 
 ### Step 0 — Iteration counter + readiness check
 
-Compute iteration number: `iter = count(docs/archive/design/<root>-*) + 1`. If iter = 1 (no prior archives), surface "this is iteration 1 — confirm cruft exists worth distilling, or `/decompose-design` from scratch may be a cleaner action".
+Compute the new iteration number with the **live-CHARTER-wins** rule, parsing TWO independent live signals (root design.md is authoritative when they disagree):
 
-Run the "Optional cruft indicators" enumeration; report counts to user. Wait for explicit user "proceed" or "cancel" — **the trigger is user judgment, not skill heuristic**.
+```
+archive_count = count(docs/archive/design/<root>-*)
+charter_iter  = parse(docs/design/CHARTER.md frontmatter "iteration:")           if file exists, else 0
+root_iter     = parse(docs/design/<root>/design.md frontmatter "iteration:")     if file exists, else 0
+live_iter     = max(charter_iter, root_iter)
+iter_new      = max(archive_count, live_iter) + 1
+```
+
+**Why two signals**: CHARTER frontmatter `iteration:` is convention-drift-prone — different distill rounds historically used either "primer-target iteration" (per CHARTER-FORMAT.md template) or "iteration just distilled" interpretation. Root `<root>/design.md` frontmatter `iteration:` is written by `/decompose-design` with a consistent convention ("this design tree IS iter N"), so when the two disagree, **root design.md wins**. The `max(...)` is the mechanical tie-breaker — both signals can only push iter_new higher, never lower, so taking the max never under-counts.
+
+The `max(...)` over both signals matters when iter N work has accumulated on top of a live CHARTER (new ADRs in `docs/adr/`, pivot logs landed, leaves walked the gauntlet). In that case `root_iter = N` AND `charter_iter` may be `N-1` (stale convention) or `N`. Either way `live_iter = N` while `archive_count = N-1` — this distill round is **iter N → N+1** (archive iter N's tree, prime iter N+1), NOT iter N-1 → N (which the bare `archive_count + 1` formula would suggest and which was the previous distill run).
+
+Step 0 must surface, in order:
+
+1. **`archive_count`**, **`charter_iter`**, **`root_iter`**, **`live_iter`** (and which signal dominated), **`iter_new`**, AND the formula branch (`archive-count-only` or `live-CHARTER-wins`). When `charter_iter ≠ root_iter`, flag the disagreement explicitly: "CHARTER frontmatter says iter X, root design.md says iter Y — root design.md is authoritative, using live_iter=Y. CHARTER may have convention drift (see CHARTER-FORMAT.md Rules)."
+2. **List every ADR file in live `docs/adr/` whose filename has no counterpart in the most recent archive snapshot's `adr/` directory** — these are the iter N in-flight additions that prove the `live_iter > archive_count` case is real (not a stale CHARTER file). If the list is empty AND `live_iter > archive_count`, the live CHARTER may be a leftover — flag to user before proceeding. Note: pre-v2 archives may lack `adr/` subdirectory; in that case use most-recent CHARTER's `based-on` ADR list as fallback comparison set.
+3. The gauntlet-cruft signals enumerated in "When to use"; report counts.
+
+Wait for explicit user "proceed" / "cancel" — **trigger is user judgment, not skill heuristic**. Never silently pick a branch when the two formulas disagree.
 
 ### Step 1 — Scan current state
 
-Read in BFS order:
+BFS read:
 
-1. **Root + parent design.md files** — extract `## Purpose`, `## Non-Purpose`, `## Boundary & Interface` `## Invariants` sections (the architectural spine).
-2. **All ADRs** (`docs/adr/*.md`) with non-`Superseded` status — frontmatter, `## Status` line, `## Decision` first paragraph, count of references across `implementation.md` + `design.md` (stickiness signal).
-3. **All leaf `implementation.md`** — specifically `## Implementation-Driven Design Changes` sections + Open Items that have qualifier tags. These are the late-arriving lessons.
-4. **`IMPLEMENTATION-DAG.md`** — `## Cross-cutting ADR candidates` section + `## Partial leaves` (the gaps the previous iteration couldn't close).
-5. **Pivot logs** if present (`docs/design/pivots/*.md`) — each pivot's "Lessons" / "Open items left after pivot" sections.
-6. **Previous CHARTER.md** if present — its `## Lessons from previous iteration` section (so lessons accumulate across iterations).
+1. Root + parent `design.md` — `## Purpose`, `## Non-Purpose`, `## Boundary & Interface`, `## Invariants`.
+2. **All ADRs** in `docs/adr/` — frontmatter + `## Status` + `## Decision` + `## Consequences` + `## Cross-references` + reference counts across all `design.md` / `implementation.md`.
+3. **All `implementation.md`** if present — `## Execution Log`, `## Acceptance Criteria` results, `## Implementation-Driven Design Changes`.
+4. **`E2E-DESIGN.md`** if present — journey-level Proven evidence.
+5. **`IMPLEMENTATION-DAG.md`** — `## Cross-cutting ADR candidates`, `## Partial leaves`.
+6. **Pivot logs** `docs/design/pivots/*.md`.
+7. **Previous `CHARTER.md`** if iteration ≥ 2. Source depends on Step 0 branch:
+   - `iteration-formula = archive-count-only` (iter N-1 → N distill) → previous CHARTER is at `docs/archive/design/<root>-*-iter<N-1>/CHARTER-iter<N-1>.md` (already archived by previous distill round)
+   - `iteration-formula = live-CHARTER-wins` (iter N → N+1 distill) → previous CHARTER is the LIVE `docs/design/CHARTER.md` (the iter N-1 → N distill output, which this round will archive into iter N's snapshot via Step 6)
+8. **git log over the iteration's lifecycle** — spec-version transitions, revert markers, CI/build evidence on commits. New in v2; see DISTILLATION-RULES.md lesson source #5.
 
-### Step 2 — Classify ADRs by stickiness
+### Step 2 — Layer ADRs by gauntlet evidence
 
-Per [DISTILLATION-RULES.md](./DISTILLATION-RULES.md) "ADR stickiness classification" — LLM gives initial rating; user reviews and adjusts at checkpoint.
+Per [DISTILLATION-RULES.md](./DISTILLATION-RULES.md) "Validation-level classification". LLM proposes initial layer per ADR; user adjusts at checkpoint.
 
-Four tiers:
+Four layers (strict — code-anchor + unit test alone does NOT promote to Proven):
 
-- **Sticky** — `Accepted`, widely referenced, no supersession candidate. Carry forward as fixed inputs to iteration N+1; new decomposition treats as immutable.
-- **Reviewable** — `Draft`, partially superseded, low-usage, or recently changed. Carry forward as soft references; new iteration MAY revisit via grill.
-- **Deprecate** — user decides to drop without replacement (problem solved no longer exists, over-specified, made redundant by higher-level decision). Distill mechanically edits the ADR's `## Status` to add `Deprecated — <date>, reason: <one-liner>`. File preserved (audit trail); NOT carried into CHARTER.
-- **User-flagged for reopen** — user explicitly chooses to reopen even a Sticky ADR via the new iteration's grill.
+- **Proven** — e2e or wire-up integration test evidence exists (or has existed via git log) showing the decision held under the gauntlet.
+- **Probable** — `implementation.md` exists with code anchor + unit test, but never reached e2e.
+- **Suspect** — partial supersede markers, unresolved Open Questions, or pivot-touched decisions where the post-pivot understanding hasn't been re-validated through the gauntlet.
+- **Discarded** — full supersede or explicit iteration reversal. Carried into archive only; **not** redrafted into the new set.
 
-Render the 4-tier classification inline; user adjusts each entry at checkpoint before Step 3. Already-Superseded ADRs (marked by prior `/pivot-design`) are excluded from review — distill doesn't re-touch them.
+Iter1 distill will typically yield 0 Proven, mostly Probable + Suspect — that's the honest curve when nothing has run the gauntlet yet.
 
-**Decision aid for "Deprecate vs Supersede vs Reviewable"** — pick by the question *"what replaces this decision?"*:
-- New ADR with different decision → use `/pivot-design` (writes new ADR + Supersedes old). Not distill's job.
-- Nothing — implementer should choose freely → **Deprecate**.
-- Not sure — let next iteration grill decide → **Reviewable**.
+### Step 3 — Draft new ADR set (renumbered from 0001, per-cluster mode)
 
-> 2-3 Deprecates per iteration is a signal the pipeline is over-tagging ADR candidates — flag to user.
+Per [ADR-DISTILL-FORMAT.md](./ADR-DISTILL-FORMAT.md). For Proven + Probable + Suspect layers only (Discarded is NOT redrafted):
 
-### Step 3 — Extract lessons
+1. **Cluster** old ADRs per [DISTILLATION-RULES.md](./DISTILLATION-RULES.md) cluster rules. Topic-bound wording-patch chains merge; topic-independent wording-patches stay 1:1 with Provenance noting the patch lineage. LLM proposes clusters; user adjusts at checkpoint.
+2. **Pick mode per cluster** — LLM proposes default per DISTILLATION-RULES.md "Cluster mode" table (1:1 clean archive → pointer; noisy or N:1 → redraft); user overrides per cluster at the same checkpoint.
+3. **Write** one new ADR per cluster, numbered from 0001 in cluster order:
+   - **Redraft mode**: full content per ADR-DISTILL-FORMAT.md "Redraft template". `## Decision` / `## Rationale` / `## Consequences` written from post-gauntlet truth, no Partially-Superseded / Cross-references / inline-patched noise.
+   - **Pointer mode**: structural shell per ADR-DISTILL-FORMAT.md "Pointer template". `## Decision` / `## Rationale` / `## Consequences` are placeholder references to the archive predecessor; `/grill-with-docs` rewrites or inlines at promotion. Frontmatter `adr-mode: pointer`.
 
-Per [DISTILLATION-RULES.md](./DISTILLATION-RULES.md) "Lesson extraction rules". From `## Implementation-Driven Design Changes` sections + cross-cutting ADR candidate clusters + pivot log "Lessons" sections, distill **≤ 7 lessons** the next iteration should bake in. Each lesson:
+Both modes require `## Provenance` (full archive paths + inheritance shape) and `## Validation evidence` (layer-specific citation — never deferred to grill).
 
-- 1-2 sentences
-- Names which previous design step missed it (decompose? grounding? grill?)
-- Hints at where the next iteration should catch it (e.g., "decompose-design root-level should explicitly check process-placement decisions")
+External code / commit / doc references to the **old** `ADR-NNNN` numbers will resolve only via the archive path after Step 6. User has acknowledged this trade-off.
 
-Do not just paste retrofit markers — distill them into actionable guidance.
+### Step 4 — Extract lessons
 
-### Step 4 — Write CHARTER.md
+Per [DISTILLATION-RULES.md](./DISTILLATION-RULES.md) "Lesson extraction rules" (v2 adds source #5: git history as process record). From cross-cutting ADR clusters, implementation-driven changes, retrofit markers, pivot logs, AND git log (spec-churn / revert sequences are first-class lesson signals when implementation.md was purged). Cap **≤ 7**, each actionable: title (≤ 10 words) + `Missed by:` + `Catch next time:` + `Source:`.
 
-Per [CHARTER-FORMAT.md](./CHARTER-FORMAT.md). Write `docs/design/CHARTER.md` (NOT in archive — CHARTER is the input for next iteration, lives with current `docs/design/`). Sections:
+### Step 5 — Write CHARTER.md
 
-1. Frontmatter (spec-version, iteration N, based-on artifact list with git SHAs)
-2. Purpose (carry-over, verbatim or minimal edit)
-3. Non-Purpose (carry-over)
-4. Sticky ADRs (with links + stickiness rating)
-5. Reviewable ADRs (with reason for reviewability)
-6. Architecture sketch (high-level module map + mermaid; **no implementation details**)
-7. Lessons from previous iteration (≤ 7)
-8. Deliberately reopened in this iteration (user's picks from Step 2)
-9. Out of scope (carry-over)
+Per [CHARTER-FORMAT.md](./CHARTER-FORMAT.md). Write `docs/design/CHARTER.md` (NOT in archive — primer for iter N+1). Sections:
 
-Hard cap: 400 lines (CHARTER is a primer, not a manual).
+1. Frontmatter (spec-version 2, iteration N, `based-on` with git SHAs or archive-snapshot refs).
+2. Purpose (carry-over).
+3. Non-Purpose (carry-over; **includes prior `## Out of scope` items — v2 merges the two sections**).
+4. **Proven** — new ADRs in this layer + one-line gauntlet evidence pointer.
+5. **Probable** — new ADRs in this layer + grounding evidence pointer.
+6. **Suspect** — new ADRs in this layer + open question / why suspect.
+7. **Discarded** — listed for audit only; not in new ADR set.
+8. Architecture sketch — mermaid ≤ 10 nodes; **proven seams** annotated distinctly from **still-speculative seams**.
+9. **Open grills** — ordered list of Draft ADRs `/grill-with-docs` must promote to Accepted before `/decompose-design` runs.
+10. Lessons from previous iteration (≤ 7).
 
-### Step 5 — Archive current tree
+Hard cap: 400 lines.
 
-`git mv docs/design/<root>/ docs/archive/design/<root>-<YYYY-MM-DD>-iter<N>/`. Also move into the archive directory:
+### Step 6 — Archive current tree AND old ADR set
+
+In **normal mode** (no `output-dir` argument):
+
+```
+git mv docs/design/<root>/  docs/archive/design/<root>-<YYYY-MM-DD>-iter<N>/<root>/
+git mv docs/adr/            docs/archive/design/<root>-<YYYY-MM-DD>-iter<N>/adr/        ⭐ v2 new
+```
+
+In **dry-run mode** (with `output-dir=<path>`): the archive does NOT mutate the working-dir. Instead, COPY (not move) the working-dir's `docs/design/<root>/` + `docs/adr/` + ancillary files into `<output-dir>/docs/archive/design/<root>-<YYYY-MM-DD>-iter<N>/...`. Paths under output-dir keep the full `docs/archive/...` subtree (NEVER flatten). When `no-archive=true` OR `stop-after` halts before Step 6, this step is skipped entirely.
+
+Also move into the archive:
+
 - `docs/design/IMPLEMENTATION-DAG.md`
 - `docs/design/REVIEW.md`
 - `docs/design/OVERVIEW.md`
 - `docs/design/CODEBASE-SURVEY.md`
-- `docs/design/pivots/` (the whole directory, if it exists) — pivots are iteration-scoped audit (their internal cross-refs point to leaf paths and DAG/REVIEW that are being archived; leaving pivots in `docs/design/` creates dangling pointers)
+- `docs/design/E2E-DESIGN.md` (if present)
+- `docs/design/pivots/` (the whole directory)
 
-**Do NOT move**:
-- `docs/adr/*` — persist across iterations as institutional memory
-- `docs/design/CHARTER.md` (just written in Step 4) — input for iteration N+1
+**Do NOT move:**
+- `docs/design/CHARTER.md` (just written in Step 5) — input for iter N+1.
+- The new `docs/adr/` Draft set written in Step 3 — input for `/grill-with-docs`.
 
-Archive directory layout after Step 5:
+Archive directory layout after Step 6:
 
 ```
 docs/
 ├── design/
-│   └── CHARTER.md             ← input for /decompose-design iter N+1
-├── archive/
-│   └── design/
-│       └── <root>-<date>-iter<N>/
-│           ├── <root>/
-│           ├── IMPLEMENTATION-DAG.md
-│           ├── REVIEW.md
-│           ├── OVERVIEW.md
-│           ├── CODEBASE-SURVEY.md
-│           └── pivots/         ← iteration-scoped audit trail, moved with the tree
-└── adr/                       ← unchanged; pivot logs in archive still cite these
+│   └── CHARTER.md                       ← primer for /grill-with-docs + /decompose-design
+├── adr/                                 ← NEW set (Step 3 output) — per-cluster mode
+│   ├── 0001-<slug>.md (Status: Draft, redraft mode)
+│   ├── 0002-<slug>.md (Status: Pointer — Draft, adr-mode: pointer)
+│   └── ...
+└── archive/design/<root>-<date>-iter<N>/
+    ├── <root>/
+    ├── adr/                             ← OLD set, intact, frozen
+    ├── IMPLEMENTATION-DAG.md
+    ├── REVIEW.md
+    ├── OVERVIEW.md
+    ├── CODEBASE-SURVEY.md
+    ├── E2E-DESIGN.md (if existed)
+    └── pivots/
 ```
 
-Sibling-location guarantees: `find docs/design ...`, `grep -r ... docs/design/`, and pipeline skills' Resume detection will not see archived files. User can still read archived pivot logs via explicit `cat docs/archive/design/<root>-<date>-iter<N>/pivots/<...>.md`. The cross-iteration audit chain remains intact: any persisting ADR's `## Context` / `## Supersedes` sections still cite the (now-archived) pivot log path, which resolves correctly.
+Cross-iteration audit chain: any persisting external reference to a Discarded old ADR resolves via the archive path; new ADR's `## Provenance` is the forward index from new-numbering to archived-numbering.
 
-### Step 6 — Convergence + hand-off
+### Step 7 — Convergence + hand-off
 
 Run [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md). All boxes tick → render CHARTER.md inline + offer:
 
-- (a) **Hand off to `/decompose-design`** — recommended; invoke immediately. Decompose reads CHARTER.md as primer (per the decompose-design v1+ Brownfield pre-step extension).
-- (b) **Pause for charter review** — user wants to share CHARTER.md with team first; skill ends. User invokes `/decompose-design` manually later.
-- (c) **Revise charter** — user adjusts Step 2 or Step 3 outputs and re-emits CHARTER.md.
+- (a) **Hand off to `/grill-with-docs`** — recommended; iterate through `## Open grills` to promote every Draft to Accepted. Required gate before (b).
+- (b) **Hand off to `/decompose-design`** — only after (a) completes, or user explicitly accepts running it with some ADRs still Draft (carries the risk forward).
+- (c) **Pause for charter review** — user wants team review; skill ends. User invokes (a) / (b) later.
+- (d) **Revise charter** — adjust Step 2-4 outputs, re-emit CHARTER.md.
 
 ## Non-goals
 
-- **No code touched.** Archive does not affect `done` leaf code; only design / implementation docs. If the new iteration's design invalidates code, that's a follow-up coordination (out of this skill's scope).
-- **No ADR archiving.** ADRs persist in `docs/adr/`. The new iteration may supersede some, but the supersession protocol is `/grill-with-docs` + `/pivot-design`, not distill.
-- **No CHARTER content generation from thin air.** Every section traces to a specific input artifact (cited in `based-on` frontmatter). The skill summarizes; it doesn't invent.
-- **No automatic re-decomposition.** Hand-off to `/decompose-design` is offered, not forced.
-- **No threshold-based auto-trigger.** This skill does not run automatically when cruft indicators cross. User judgment required.
-- **No removal from disk.** Archived files stay readable in `docs/archive/`. If user wants them gone, that's a separate `git rm` operation outside this skill.
+- **No code touched.** Archive does not affect `done` leaf code; only design / implementation docs. If iter N+1's design invalidates code, that's a follow-up coordination (out of scope).
+- **No ADR promotion to Accepted within distill.** New ADRs end Step 3 as Draft; promotion is `/grill-with-docs`'s job.
+- **No content invention.** Every new-ADR section traces to archived predecessors via `## Provenance`; CHARTER traces to artifacts via `based-on`.
+- **No automatic hand-off.** Step 7 always checkpoints.
+- **No threshold-based auto-trigger.** User judgment required.
+- **No removal from disk.** Archived files stay readable in `docs/archive/`.
 
 ## Companion skill positioning
 
 | Scope | Skill |
 |---|---|
 | Single leaf wrong, no neighbors affected | edit `design.md` + `/to-implementation` augment |
-| One module + ≤ 2 neighbors affected; possibly `done` leaves | (not yet built; was the deleted `/revise-design`) |
 | One foundational decision wrong, system-wide ripple, no `done` leaves | `/pivot-design` |
-| **Multiple iterations' accumulated cruft, clean restart cheaper than patch** | **`/distill-design`** |
-| Whole feature changed direction at root level | re-run `/decompose-design` from scratch, no charter needed |
+| **Wire-up / e2e churn overwrote upstream past patch; ADR set patched into noise; clean restart cheaper than further patching** | **`/distill-design`** |
+| Whole feature changed direction at root, no validated material to preserve | re-run `/decompose-design` from scratch, no charter |
 
-`/distill-design` is the only skill that **resets the iteration counter**. Everything below it (pivot, revise) operates within one iteration.
+`/distill-design` is the only skill that **resets both the iteration counter AND the ADR numbering**. Pivot operates within one iteration and preserves ADR numbers.
