@@ -1,6 +1,7 @@
 {
   "name": "mattpocock-skills",
   "skills": [
+    "./skills/engineering/condense-adr",
     "./skills/engineering/decompose-design",
     "./skills/engineering/design-overview",
     "./skills/engineering/design-review",
