@@ -156,6 +156,20 @@ Both modes require `## Provenance` (full archive paths + inheritance shape) and 
 
 External code / commit / doc references to the **old** `ADR-NNNN` numbers will resolve only via the archive path after Step 6. User has acknowledged this trade-off.
 
+### Step 3.5 — Optional: condense-adr hook (sub-decision-level regrouping)
+
+The Step 3 output is a **file-level** redraft — clusters are 1:1 or N:1 of whole archive ADRs. When the same topic has been sliced across several archive ADRs as sub-decisions (e.g. `0014/D1`, `0014/D2`, `0015/D3` all about "RPC wrapper instantiation"), file-level clustering cannot regroup the slices — see [[feedback-distill-file-clustering-limitation]].
+
+`/condense-adr` operates BELOW the file boundary: decomposes each Draft ADR's `## Decision` into sub-decisions, tags by topic, builds a topic-overlap graph, and emits one new ADR per connected component. Opt-in.
+
+User checkpoint at Step 3 close:
+
+- **y** → invoke `/condense-adr when=distill-step-3.5`. Input = the Draft set just produced at Step 3. Condense's Step 4 SKIPS its own archive move (Step 6 below owns the archive) AND SKIPS its hand-off menu (control returns here at Step 4). Condense's `CONDENSE-LOG.md` is written and becomes a `based-on` entry in Step 5's CHARTER. NOT compatible with clusters in pointer mode — condense decomposes the `## Decision` body, which pointer-Draft ADRs lack. If ANY Step 3 cluster picked pointer mode, the y option is BLOCKED until either the user re-picks redraft for those clusters OR runs `/grill-with-docs` to inline the pointer bodies first (deferred-condense path: distill completes without condense; user invokes `/condense-adr` standalone after grill).
+- **n** → proceed to Step 4 with the file-level Draft set as-is. Default for iter1 distills (limited sub-decision drift).
+- **skip-and-show-drift-only** → invoke `/condense-adr stop-after=step2 when=distill-step-3.5`. Condense renders the topic graph + components but does NOT rewrite the Draft set. Output surfaces as a lint warning ("N sub-decisions across the Draft set share topic <X> — consider running condense") and is appended to CHARTER `## Lessons` so iter N+1's grill carries the signal. Cheap quality probe before committing to a full re-cluster.
+
+When y is picked and condense returns successfully, the `docs/adr/` Draft set has been REPLACED (renumbered from 0001 per condense's component-topological order). Step 4 below reads the condense output for lessons; Step 5 CHARTER cites both the distill-side cluster decisions AND the condense-side components in `based-on`; Step 6 archive move treats the condense-replaced Draft set as the new live set (unchanged behavior).
+
 ### Step 4 — Extract lessons
 
 Per [DISTILLATION-RULES.md](./DISTILLATION-RULES.md) "Lesson extraction rules" (v2 adds source #5: git history as process record). From cross-cutting ADR clusters, implementation-driven changes, retrofit markers, pivot logs, AND git log (spec-churn / revert sequences are first-class lesson signals when implementation.md was purged). Cap **≤ 7**, each actionable: title (≤ 10 words) + `Missed by:` + `Catch next time:` + `Source:`.
