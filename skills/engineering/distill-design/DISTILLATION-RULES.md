@@ -39,15 +39,18 @@ ANY ONE qualifies:
 - An `## Implementation-Driven Design Changes` section in some `implementation.md` contradicts the ADR.
 - ADR was `## Status: Draft` for ≥ 2 iterations without grill promotion.
 
-### Discarded — explicitly overturned
+### Discarded — explicitly overturned OR worthiness-failed
 
 ANY ONE qualifies:
 
 - `## Status: Superseded by ADR-NNNN` (full supersede).
 - Iteration explicitly reversed via pivot AND the reversal landed.
 - LLM flag "Accepted but 0 references across all `design.md`/`implementation.md` after ≥ 2 iterations" (dead letter) AND user confirms speculative.
+- **Failed Step 2.5 ADR-worthiness review** (Patch I, 2026-05-30):
+  - **Over-tagged**: edge-case reject hit (GUC default / heuristic threshold / convention-following operator workflow / library-choice-within-existing-family / file-or-directory-placement / test-framework-choice / "Nth instance of existing kind" disguised as category 5) OR fails ADR-TRIGGERS base conditions 1+2. Reason recorded as "over-tagged — belongs in design.md / implementation.md / tracker, not ADR set."
+  - **Placeholder-only**: `## Status: Proposed` or Draft body mostly TBD across ≥ 2 iterations without grill resolution. Reason recorded as "phase-N+ placeholder — belongs in issue tracker as design item, not in `docs/adr/` carrying ADR-numbering weight."
 
-Discarded ADRs are carried into archive only. They do NOT seed any new-ADR cluster; their content does NOT seed a Draft.
+Discarded ADRs are carried into archive only. They do NOT seed any new-ADR cluster; their content does NOT seed a Draft. The CHARTER `## Discarded` table lists them with the discard reason inline (full-superseded / pivot-reversed / dead-letter / over-tagged / placeholder-only) so iter N+1's reader can audit the verdict.
 
 ### Cluster layer inherits the LOWEST constituent
 

@@ -124,6 +124,17 @@ Apply paths relative to the **effective target root** = `output-dir/` if `output
 **Fail:** Skill exits without checkpoint; OR auto-invokes (a) or (b) without consent; OR user picks (b) before (a) with pointer-mode ADRs present (hard block); OR user picks (b) before (a) with only redraft ADRs and no override reason recorded.
 **Fix:** Re-render CHARTER inline + prompt for option choice. If pointer-mode ADRs exist, surface the block explicitly and require (a) → (b) sequence. Never auto-hand-off.
 
+### 14. ADR-worthiness review (Step 2.5) — every retained ADR passes
+
+**Pass:** Every ADR layered as Proven / Probable / Suspect (i.e., redrafted into the new `docs/adr/` set) has passed Step 2.5 ADR-worthiness review per [pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md):
+- Verdict ∈ {Worthy, Borderline}. Borderline verdicts have `worthiness: borderline — <reason>` annotation inline in CHARTER `## Probable` / `## Suspect` Cluster summary cell.
+- ADRs flagged Over-tagged or Placeholder-only have been moved to Discarded layer with the reason recorded in CHARTER `## Discarded` table.
+- User overrides (Borderline → Worthy, or Over-tagged → Worthy) carry named ADR-TRIGGERS category + 2 named alternatives + rejection reasons (hand-wave-bar cleared); reason recorded in CHARTER `based-on` notes.
+
+**Fail:** Some retained ADR was not run through Step 2.5; OR an ADR matching edge-case reject list (per ADR-TRIGGERS.md "Edge cases") is in Proven/Probable/Suspect without recorded user override; OR a `Status: Proposed` ADR carrying ≥ 2 iterations is in Proven/Probable/Suspect (should be Discarded as placeholder-only unless grill is on the calendar); OR override reason fails the named-alternatives bar.
+
+**Fix:** Re-run Step 2.5 for the failing ADRs. For each Worthy verdict, name the ADR-TRIGGERS category match in CHARTER notes. For each Borderline verdict, surface the reason in CHARTER Cluster summary. For each Over-tagged / Placeholder-only verdict, move to Discarded with reason. User override path requires explicit alternatives-and-rationale write-up per ADR-TRIGGERS.md "hand-wave failure mode" rules.
+
 ## Note on partial outcomes
 
 `/distill-design` is essentially all-or-nothing per iteration — partial outcomes are rare. Legitimate partial states:
