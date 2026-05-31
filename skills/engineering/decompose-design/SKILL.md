@@ -1,7 +1,7 @@
 ---
 name: decompose-design
 description: Recursively decompose a feature into a hierarchical, ready-for-work design-doc tree under `docs/design/`. Self-grills each module against a fixed question list, pauses at a per-module user checkpoint, and stops when leaves are small enough to feed `/to-implementation`. Use when user wants to decompose a feature into a design tree, prepare a large feature for downstream pipeline skills, mentions "design tree", "decompose design", "hierarchical design doc", or invokes `/decompose-design`.
-spec-version: 7
+spec-version: 8
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
   v2: 'Charter-primed mode — recognizes `docs/design/CHARTER.md` (produced by /distill-design) as a primer for iteration N+1. Sticky ADRs from charter are immutable; Lessons section feeds into self-grill questions.'
@@ -10,6 +10,7 @@ spec-history:
   v5: 'Phase-aware decomposition — template adds ## Deferred section (distinct from ## Non-Purpose: deferred = later phase, non-purpose = never). Each deferred item requires a cross-phase invariant. Optional Roadmap-aware mode reads `docs/design/ROADMAP.md` if present. CONVERGENCE check #13 enforces deferred items carry invariants. Phasing = iteration, not separate pre-step.'
   v6: 'Session handoff trigger — between-module `/handoff` at ≥70% context OR ≥3 modules processed in this session; mirrors `/to-build`''s same-named trigger. Closes the fact-2 (context budget) asymmetry: filesystem-as-substrate already supports cross-session resume via BFS Resume Detection, but recursion was previously single-session implicit. New ## Selective triggers section.'
   v7: 'Brownfield codebase survey delegated to general-purpose subagent — main context no longer reads `src/` raw; subagent writes `docs/design/CODEBASE-SURVEY.md` (≤100 lines) directly to filesystem, main reads the resulting file once. Closes fact-3 (sub-agent context isolation) gap for the heaviest read step in the skill.'
+  v8: 'Adapts to /distill-design v2 charter format — Proven/Probable/Suspect/Discarded validation layers replace Sticky/Reviewable. ALL ADRs in charter are Accepted (because /grill-with-docs runs between distill and decompose per v2 hand-off chain) — there is no Reviewable sub-tier to re-grill at decompose time. Validation layer is informational (steers ## Code Touched gap-tagging + Acceptance Criteria depth) not behavioral.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) for `file:line @ symbol` citations. [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) for frontmatter + drift detection. [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) for ADR-worthiness review.
@@ -23,7 +24,7 @@ Produce a hierarchical design-doc tree by recursive top-down decomposition. Each
 On invocation, look for `docs/design/`:
 
 - **Absent, no `CHARTER.md`** → fresh greenfield decomposition. Ask the user for the root feature name and one-sentence purpose. Create `docs/design/<root-slug>/design.md` and begin self-grill on the root.
-- **`docs/design/CHARTER.md` present but no `<root>/` tree** → **iteration N+1 decomposition** (charter-primed). Charter was produced by `/distill-design`; read it before root self-grill. Sticky ADRs from charter are immutable constraints (do NOT re-grill); Reviewable ADRs may be revisited; Lessons section steers self-grill questions. Apply per "Charter-primed mode" section below.
+- **`docs/design/CHARTER.md` present but no `<root>/` tree** → **iteration N+1 decomposition** (charter-primed). Charter was produced by `/distill-design`; read it before root self-grill. The CHARTER's `## Proven` / `## Probable` / `## Suspect` ADR tables list constraints that `/grill-with-docs` already promoted to Accepted between distill and this invocation — all are immutable (do NOT re-grill at decompose time); validation layer steers attention but does not gate behavior. Lessons section steers self-grill questions. Apply per "Charter-primed mode" section below.
 - **Tree present** → walk the tree breadth-first; a module is a **work item** if ANY:
   1. Its `design.md` has unchecked Convergence Check boxes.
   2. Its `## Open Questions` is non-empty.
@@ -36,10 +37,18 @@ Resume = first work-item module in BFS order. Tree fully converged → emit leaf
 
 When `docs/design/CHARTER.md` exists at invocation time (produced by `/distill-design`):
 
-1. **Read CHARTER.md first**, before any self-grill. Extract Purpose / Non-Purpose (verbatim into root design.md), Sticky ADRs (must be honored, no re-grill), Reviewable ADRs (may be revisited at user's option), Architecture sketch (informs initial child-module proposal), Lessons (each lesson's "Catch next time" hint modifies the relevant self-grill question).
-2. **Root self-grill** proceeds, but with charter constraints binding answers — e.g., a sticky ADR-0004 about `replication/` prefix layout means questions about "where to store state" answer themselves.
+1. **Read CHARTER.md first**, before any self-grill. Extract:
+   - **Purpose / Non-Purpose** — verbatim into root design.md.
+   - **Proven ADRs** — immutable; gauntlet-validated; treat as battle-tested. No re-grill.
+   - **Probable ADRs** — immutable at decompose time (already grilled to Accepted by `/grill-with-docs` between distill and this invocation), but each row's "Gap" column names what's still unexercised → feed into the relevant leaf's `## Acceptance Criteria` as explicit gauntlet-completion AC (e.g., "e2e journey covers Pause/Resume lifecycle"). The Gap doesn't reopen the Decision; it directs `/to-implementation` + `/to-build` to close it.
+   - **Suspect ADRs** — also Accepted by now (grill ran), but flagged because their Open Question carries forward as "Decision held under grill, but downstream gauntlet hasn't validated"; same Gap-as-AC treatment as Probable, with extra weight.
+   - **Discarded ADRs** — old archive-only references; if a leaf cites an old `ADR-NNNN` that's in this section, the citation must be updated to the new ADR number (per new docs/adr/) or removed.
+   - **Architecture sketch** — `## Proven seams` vs `## Still-speculative seams` annotation steers initial child-module proposal; speculative seams deserve higher decomposition resolution.
+   - **Open grills** — should be empty by the time decompose runs (grill ran before decompose per v2 hand-off). If non-empty, halt and surface to user: "Charter has unfinished grills; run `/grill-with-docs` first."
+   - **Lessons** — each lesson's "Catch next time" hint modifies the relevant self-grill question.
+2. **Root self-grill** proceeds with charter constraints binding answers. Validation-layer attention budget: Suspect-layer ADRs get deeper grounding pass; Proven ones can be cited and moved past quickly.
 3. **Charter Lessons feed into Convergence Check** — if a lesson said "previous iteration missed cross-leaf RPC namespace candidate", the root self-grill's Convergence must explicitly answer "have we identified cross-leaf RPC namespaces?".
-4. **CHARTER.md stays in place** during iteration N+1; it's the cross-iteration reference. When iteration N+2 happens (if it happens), `/distill-design` archives it into the iteration-N+1 archive folder and writes a fresh CHARTER.
+4. **CHARTER.md stays in place** during iteration N+1; it's the cross-iteration reference. When iteration N+2 happens (if it happens), `/distill-design` archives it into the iteration-N+1 archive folder alongside the rest of the tree + that iteration's `docs/adr/`, then writes a fresh CHARTER + new Draft ADR set.
 
 Charter-primed mode does NOT skip CODEBASE-SURVEY.md generation — both inputs work together (charter = design memory; survey = current code state).
 
@@ -155,7 +164,7 @@ The classic failure is committing to children based on happy path alone, then di
 
 ### Iteration
 
-Steps A-C run for each module being decomposed. When the user approves at the checkpoint, recurse into approved children — each child starts its own A-B-C from scratch using its own scope. Charter-primed mode (above) modifies Step A: charter's Architecture sketch + Lessons inform happy-path narration; sticky ADRs constrain Step B; previous-iteration anomaly patterns feed Step C.
+Steps A-C run for each module being decomposed. When the user approves at the checkpoint, recurse into approved children — each child starts its own A-B-C from scratch using its own scope. Charter-primed mode (above) modifies Step A: charter's Architecture sketch + Lessons inform happy-path narration; charter ADRs (Proven / Probable / Suspect — all already Accepted via grill) constrain Step B; previous-iteration anomaly patterns feed Step C.
 
 ## Process per module
 

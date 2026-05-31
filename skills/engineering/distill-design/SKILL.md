@@ -113,6 +113,35 @@ Four layers (strict — code-anchor + unit test alone does NOT promote to Proven
 
 Iter1 distill will typically yield 0 Proven, mostly Probable + Suspect — that's the honest curve when nothing has run the gauntlet yet.
 
+### Step 2.5 — ADR-worthiness review (per ADR, before clustering)
+
+Per [pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md). For every ADR layered as Proven / Probable / Suspect in Step 2, run the worthiness review BEFORE clustering — over-tagged ADRs should drop to Discarded so they don't seed new-ADR clusters that future iterations have to carry.
+
+LLM proposes worthiness verdict; user adjusts at checkpoint.
+
+For each ADR, evaluate in order:
+
+1. **Base test (3 conditions)** — does the ADR satisfy ALL three: hard-to-reverse + surprising-without-context + real-trade-off (named alternatives, not hand-waves)?
+2. **5 default-worthy categories** — does it touch persistent schema / wire format (cat 1), external identifier format (cat 2), user-facing surface (cat 3), cross-language/cross-process ABI (cat 4), OR novel-infrastructure-with-no-precedent (cat 5)?
+3. **Edge-case reject list** — does it match any of: GUC/config default values, heuristic numeric thresholds, convention-following operator workflow, library choice within existing dep family, file/directory placement, test framework choice, "Nth instance of existing kind" disguised as category 5?
+4. **Over-tagging litmus (for category 5 specifically)** — new *kind* or new *instance*? Multiple meaningfully different alternatives or just minor variations? Future readers will genuinely wonder why-this-way?
+
+**Verdicts**:
+
+| Verdict | Action |
+|---|---|
+| **Worthy** (satisfies base test + matches ≥ 1 category, no edge-case reject hit) | Keep current Step 2 layer; proceed to Step 3 clustering |
+| **Borderline** (base test ambiguous; or category-5 fails litmus but cross-leaf consumed) | Keep layer + flag in CHARTER `## Probable` / `## Suspect` row's Cluster summary with `worthiness: borderline — <reason>` so iter N+1's grill can re-evaluate |
+| **Over-tagged** (edge-case reject hit OR fails base test conditions 1+2) | **Drop to Discarded** with reason "over-tagged — belongs in design.md / implementation.md / tracker, not ADR set". Listed in CHARTER `## Discarded` table same as full-superseded; not redrafted into new set |
+| **Placeholder-only** (Status: Proposed / Draft body is mostly TBD or carries forward across ≥ 2 iterations without resolution) | **Drop to Discarded** with reason "phase-N+ placeholder — belongs in issue tracker as design item, not in `docs/adr/` carrying ADR-numbering weight" |
+
+Worthiness verdicts + reasons go into CHARTER `based-on` notes (or, for Borderline, inline in CHARTER `## Probable`/`## Suspect` table Cluster summary).
+
+**User override rules**:
+- **Acceptable**: user upgrades "Borderline" or "Over-tagged" back to Worthy with named ADR-TRIGGERS category + 2 named alternatives + rejection reasons (must clear the hand-wave bar). Reason recorded.
+- **Acceptable**: user keeps "Placeholder-only" as Suspect if there's concrete grill on the calendar to resolve within iter N+1.
+- **Unacceptable**: user upgrades Over-tagged → Worthy with just "feels important". Distill spec requires the named-alternatives bar.
+
 ### Step 3 — Draft new ADR set (renumbered from 0001, per-cluster mode)
 
 Per [ADR-DISTILL-FORMAT.md](./ADR-DISTILL-FORMAT.md). For Proven + Probable + Suspect layers only (Discarded is NOT redrafted):
