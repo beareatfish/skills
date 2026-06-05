@@ -1,7 +1,7 @@
 ---
 name: decompose-design
 description: Recursively decompose a feature into a hierarchical, ready-for-work design-doc tree under `docs/design/`. Self-grills each module against a fixed question list, pauses at a per-module user checkpoint, and stops when leaves are small enough to feed `/to-implementation`. Use when user wants to decompose a feature into a design tree, prepare a large feature for downstream pipeline skills, mentions "design tree", "decompose design", "hierarchical design doc", or invokes `/decompose-design`.
-spec-version: 8
+spec-version: 9
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
   v2: 'Charter-primed mode — recognizes `docs/design/CHARTER.md` (produced by /distill-design) as a primer for iteration N+1. Sticky ADRs from charter are immutable; Lessons section feeds into self-grill questions.'
@@ -11,6 +11,7 @@ spec-history:
   v6: 'Session handoff trigger — between-module `/handoff` at ≥70% context OR ≥3 modules processed in this session; mirrors `/to-build`''s same-named trigger. Closes the fact-2 (context budget) asymmetry: filesystem-as-substrate already supports cross-session resume via BFS Resume Detection, but recursion was previously single-session implicit. New ## Selective triggers section.'
   v7: 'Brownfield codebase survey delegated to general-purpose subagent — main context no longer reads `src/` raw; subagent writes `docs/design/CODEBASE-SURVEY.md` (≤100 lines) directly to filesystem, main reads the resulting file once. Closes fact-3 (sub-agent context isolation) gap for the heaviest read step in the skill.'
   v8: 'Adapts to /distill-design v2 charter format — Proven/Probable/Suspect/Discarded validation layers replace Sticky/Reviewable. ALL ADRs in charter are Accepted (because /grill-with-docs runs between distill and decompose per v2 hand-off chain) — there is no Reviewable sub-tier to re-grill at decompose time. Validation layer is informational (steers ## Code Touched gap-tagging + Acceptance Criteria depth) not behavioral.'
+  v9: 'Fact-premise grounding layer (catalog-version-guard lesson: decomposition shape was zero-drift, 100% of drift came from false fact premises). CONVERGENCE 8c — negative/existence runtime-value claims ("X is dropped / X is always N / X already available") that justify new plumbing require a refutation-framed hop-by-hop dataflow trace (subagent-delegated) or downgrade to (assumption); Brownfield rule adds new-plumbing birth certificate. ADR offering gains two gears — any 8c-downgraded premise caps the ADR at `proposed` + `## Pending premises`; flip to `accepted` happens at /to-implementation (its v10 Convergence #8). Deferred entries require `Basis: cost(mechanism assumption: …)|risk|dependency` (CONVERGENCE #13; /to-implementation v10 #11 re-reviews cost-based deferrals on mechanism change). OQ embedded suggestions need own anchor or (ungrounded preference) tag (CONVERGENCE #7). Q11d adds mandatory cross-time ownership-transfer scenario. Step 5 hand-off states the cost of skipping /to-implementation + /design-review.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) for `file:line @ symbol` citations. [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) for frontmatter + drift detection. [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) for ADR-worthiness review.
@@ -111,7 +112,7 @@ If you cannot articulate each child's cohesion (what cohesively belongs inside, 
 **3. Happy path shapes architecture; corner cases live in handlers.**
 The top-level decomposition reflects the core data/control flow under normal operation. Each error mode is allocated to ONE owning module (usually an existing one). A rare corner case (probability << 1% during normal operation) must NOT mint its own top-level module — that distorts the architecture for an event nobody runs into. Probability-weight before promoting any error concern to architectural level. The best corner-case handling is often "free via an existing architectural primitive" — look for that before designing a dedicated handler.
 
-**Cross-leaf decisions that are genuinely unavoidable** (RPC namespace, persistent schema, wire format, registration points — per [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) categories 1/4) must be ADR-tagged `[ADR candidate (cross-leaf | foundational)]` at decompose time, so they are decided once explicitly, never duplicated implicitly across children.
+**Cross-leaf decisions that are genuinely unavoidable** (RPC namespace, persistent schema, wire format, registration points — per [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) categories 1/4) must be ADR-tagged `[ADR candidate (cross-leaf | foundational)]` at decompose time, so they are decided once explicitly, never duplicated implicitly across children. **"Decided once" locks the decision *slot*, not the decision *content***: if any factual premise behind the decision is an 8c-downgraded `(assumption)`, the ADR can only be written as `proposed` with a `## Pending premises` block — see the two-gear ADR offering in "Process per module" step 3. An `accepted` ADR built on an unverified premise is the costliest failure mode this skill has produced: premise → responsibility → module → module reinforces premise.
 
 ## Decomposition methodology
 
@@ -196,7 +197,12 @@ Offer five options:
 
 User may answer Open Questions inline; fold answers in before continuing.
 
-**ADR offering**: if any decision in this module qualifies as ADR-worthy per [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (persistent schema / external identifier / user-facing surface / cross-language ABI / novel infrastructure), offer to write the ADR via `/grill-with-docs` before approving. Catching it here means `/to-implementation` won't have to re-surface it later.
+**ADR offering**: if any decision in this module qualifies as ADR-worthy per [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (persistent schema / external identifier / user-facing surface / cross-language ABI / novel infrastructure), offer to write the ADR via `/grill-with-docs` before approving. Catching it here means `/to-implementation` won't have to re-surface it later. The offering has **two gears**, keyed to CONVERGENCE check 8c:
+
+- **Gear 1 — premises verified**: every factual premise behind the decision passed 8c (hop-by-hop dataflow trace) → the ADR may go to `accepted` (previous default behavior).
+- **Gear 2 — premises pending**: any premise is an 8c-downgraded `(assumption)` → the ADR is written with `Status: proposed` plus a `## Pending premises` block listing each unverified premise and where its trace stalled. It must NOT be promoted to `accepted` at decompose time. `/to-implementation` verifies the listed premises during leaf grounding (its Convergence #8) and flips the status; a refuted premise escalates to the user — never silent redesign.
+
+Rationale: an `accepted` ADR is the tree's highest authority — crowning an unverified premise lets it mint leaves that then reinforce the premise. Gear 2 keeps the decision slot locked (no implicit cross-leaf duplication) without granting authority to unverified facts.
 
 ### 4. Recurse breadth-first
 
@@ -207,6 +213,8 @@ A module becomes a **leaf** when ANY: convergence passes AND ≤ 1 candidate chi
 ### 5. Hand off when tree complete
 
 When the queue is empty and every `design.md` has a fully ticked convergence check, emit a final summary of leaf paths in BFS order. Recommend the user invoke **`/phase`** next (to scope MVP / current delivery phase) — then `/grill-with-docs` for in-scope ADR candidates → `/to-implementation` for in-scope leaves. This skill does NOT auto-invoke downstream.
+
+**The hand-off message must state the cost of skipping stations**, one line: skipping `/to-implementation` forfeits the second (and last cheap) verification point for 8c-class premises AND leaves any gear-2 `proposed` ADR's `## Pending premises` with no one to flip it — permanent `proposed` noise, an unfinished obligation, not just a missing review. Skipping `/design-review` forfeits the drift check before build. Build-time archaeology then becomes the FIRST verification — the most expensive place to discover a false premise. (Field case: tree produced, both stations skipped, design overturned by build-time archaeology the same day, no write-back.)
 
 For single-phase projects (one shippable scope = entire tree), `/phase` is optional and user can go directly to `/to-implementation`. For any multi-phase project, `/phase` is the natural next step — it consumes the Q11/Q11a-d outputs this skill produces and decides which items ship now.
 

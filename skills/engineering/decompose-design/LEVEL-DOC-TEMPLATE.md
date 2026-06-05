@@ -34,10 +34,11 @@ produced-at: {ISO 8601 UTC}
 
 ## Deferred (phase 2+)
 
-(Items in **eventual** project scope, deliberately NOT in this iteration. Each entry MUST carry a **cross-phase invariant**: what does THIS iteration's design need to preserve so a future phase can pick this up without restructuring?)
+(Items in **eventual** project scope, deliberately NOT in this iteration. Each entry MUST carry a **cross-phase invariant** — what does THIS iteration's design need to preserve so a future phase can pick this up without restructuring? — AND a **deferral basis** — why is it deferred. Only `cost`-based deferrals must name the mechanism the cost estimate assumes: phase economics is a function of mechanism, and an unverified mechanism makes the economics sand.)
 
 - **{Item description, ≤ 10 words}** — target phase: `{phase 2 | phase 3 | phase 2+ | unknown}`.  
-  Cross-phase invariant: {one sentence — what this iteration's design / schema / interface must preserve so the deferred work can land cleanly later (e.g. "current `mirror_meta` key must be `(mirror_id, source_id)` composite, not bare `mirror_id`, to allow phase-2 multi-source")}.
+  Cross-phase invariant: {one sentence — what this iteration's design / schema / interface must preserve so the deferred work can land cleanly later (e.g. "current `mirror_meta` key must be `(mirror_id, source_id)` composite, not bare `mirror_id`, to allow phase-2 multi-source")}.  
+  Basis: {`cost(mechanism assumption: <the assumed mechanism, one sentence>)` | `risk(<blast-radius / maturity concern>)` | `dependency(<what must land first>)`}
 - **{...}** — ...
 
 (Or "None — this iteration is the only intended phase." for single-phase projects.)
@@ -167,7 +168,7 @@ Given {setup}, when {action}, expect {observable outcome}.
 - [ ] Brownfield grounding (a): every Dependencies / Boundary name tagged `→ file:line` / `(new)` / `(assumption)`
 - [ ] Brownfield grounding (b): `(new)` + `(assumption)` items ≤ 50% of named items in this doc
 - [ ] Size budget respected (≤ 150 lines, ≤ 5 children, ≤ 3 nested bullet levels)
-- [ ] Deferred items (if any) each carry a target phase + concrete cross-phase invariant; none are actually never-goals in disguise (those belong in `## Non-Purpose`)
+- [ ] Deferred items (if any) each carry a target phase + concrete cross-phase invariant + deferral basis (`cost(mechanism assumption: …)` / `risk(…)` / `dependency(…)`); none are actually never-goals in disguise (those belong in `## Non-Purpose`)
 - [ ] Q10 cleanliness gate passed for every child (cohesion + anti-scope + interface + blast-radius resolution all filled; no child proposed despite fuzzy Q10)
 - [ ] Q11 (anomaly lens) error mode allocation: every entry in `## Error modes` has owning child + probability tag + (for non-hypothetical tags) concrete trigger scenario + placement layer + handling note. No corner case (probability << 1%) elevated to top-level child.
 - [ ] Q11a (lifecycle lens) mandatory walk: all 5 phases (bootstrap / upgrade / rollback / drift / sunset) covered in `## Stress-test walks → Lifecycle` — each is owning-child-named OR explicit "Not applicable: <reason>" OR Open Question

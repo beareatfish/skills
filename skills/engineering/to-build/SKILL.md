@@ -1,13 +1,15 @@
 ---
 name: to-build
 description: Execute one `implementation.md` leaf in an AFK-disciplined way — verify dependency gates and `@ symbol` fingerprints, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnose`, walk acceptance criteria as a binary checklist, escalate (never silently "make it work") on grounding drift per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md), and write back an Execution Log + update `IMPLEMENTATION-DAG.md`. Use when user wants AFK execution of a leaf produced by `/to-implementation`, mentions "AFK build", "execute leaf", or wraps in `/loop /to-build` for unattended DAG completion.
-spec-version: 5
+spec-version: 7
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
   v2: 'pre-flight Anchor build context step; refuses on missing or mismatched repo/branch/build/deploy block in IMPLEMENTATION-DAG.md; adds drift category 6 + convergence check 11'
   v3: 'ADR-candidate tag qualifier-aware: refuses `done` only on (foundational|cross-leaf|user-facing) or bare tags; allows `done` with (leaf-local)/(uncertain) tags remaining. Requires to-implementation v5+ inputs.'
   v4: '(post-cdc-dogfood 2026-05-26) Scoped Run blocks allowed — `### Run: <ts> — (scope: AC<n>, ...)` marker; `#### Acceptance walk` becomes optional when scoped. New required `## Acceptance walk — current state (<date>)` top-level section when ≥ 1 scoped Run exists; consolidates per-Run walks + cross-source evidence (DAG smoke rows, ADR amendments); is the authoritative cumulative AC state. /to-build writeback step owns this section (in-place editable, single heading per leaf). See EXECUTION-LOG-FORMAT.md v2.'
   v5: 'Prelude OBL sweep step — reads pipeline-shared/OBLIGATIONS.md and discharges rows owned by to-build (currently OBL-01 DAG Layer field + OBL-02 stale-DAG-after-pivot refuse). Path A: Run-block `#### Status decision` no longer carries N/M totals; current-state section mandatory for any Run (full or scoped). See EXECUTION-LOG-FORMAT.md v3.'
+  v6: 'Pending-premise ADR gate — pre-flight refuses when a cited ADR carries `Status: proposed` + non-empty `## Pending premises` (decompose-design v9 gear-2 output that /to-implementation v10 never flipped); Convergence #7 backstop. Closes the skip-station bypass: without it, skipping /to-implementation let AFK build ship leaves founded on unverified premises. Never verify-and-flip inline.'
+  v7: 'AFK-throughput triad (umbrella2 2026-06-03/05 loop dogfood: 5 dep-gate overrides + 18 repeated command confirms + every-leaf-partial stalls). (1) Dep-gate symbol-level satisfaction — hard dep `partial` no longer auto-refuses: named imported symbols grep+build-verified on disk → proceed with Run-block note; unnamed or missing → refuse. (2) Build/Test/Run tag promotion in place on successful run — second sanctioned in-place edit; Run-block note remains the audit trail; never demote in place. (3) `partial (unit-ceiling)` status — zero [!] and all [ ] environment-gated → loop auto-continues; leaf selection skips unit-ceiling leaves. EXECUTION-LOG-FORMAT v4 (to-build v7+) updated accordingly.'
 ---
 
 Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (anchor format + drift severity matrix — used by pre-flight fingerprint check). [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on doc reads; consumes `implementation.md` spec-version on entry). [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (refuses leaf `done` when blocking-qualifier `[ADR candidate (foundational|cross-leaf|user-facing)]` or bare `[ADR candidate]` tags remain unresolved; `(leaf-local)` and `(uncertain)` are advisory and don't block `done`). [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — prelude sweep discharges OBL-01 (DAG `Layer` field) + OBL-02 (stale-DAG-after-pivot refuse). [../pipeline-shared/RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #3 (ADR-candidate qualifier on commit) + #4 (Execution Log freshness on session stop) shift to-build's CONVERGENCE #6/#7 left from "next pre-flight" to "commit/session end".
@@ -29,7 +31,7 @@ Read [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md). Sel
 
 ### Resolve the leaf
 - Explicit path arg → use that leaf directory.
-- Otherwise → read `docs/design/IMPLEMENTATION-DAG.md`'s `## Topological order` + `## Leaf Status`; pick the first leaf in topo order that is **not yet `done`** AND whose hard deps are all `done`. If none qualifies, print "no ready leaves" and stop.
+- Otherwise → read `docs/design/IMPLEMENTATION-DAG.md`'s `## Topological order` + `## Leaf Status`; pick the first leaf in topo order that is **not yet `done`**, **not `partial (unit-ceiling)`** (unit-layer ceiling reached — nothing further achievable until an e2e environment lands or a human reopens the row), AND whose hard deps are each either `done` OR `partial` passing the dep gate's symbol-level satisfaction check (below). If none qualifies, print "no ready leaves" and stop.
 
 ### Read context
 `implementation.md`, sibling `design.md`, parent chain of `design.md` up to root, `CONTEXT.md`, `IMPLEMENTATION-DAG.md`, `CODEBASE-SURVEY.md`.
@@ -45,7 +47,17 @@ Read `## Build context` from `IMPLEMENTATION-DAG.md` (format in [../to-implement
 A leaf-level override (multi-repo or polyglot tree) lives in that leaf's `implementation.md` `## Build / Test / Run` with an explicit `# overrides DAG Build context: ...` comment. Without that comment, the DAG block is authoritative.
 
 ### Dep gate
-Every hard dep listed in `## Depends on (other leaves)` must be `done` in `## Leaf Status`. If not → **refuse**, print blocking deps, suggest user run those first.
+Every hard dep listed in `## Depends on (other leaves)` must be `done` in `## Leaf Status`. When a hard dep is **`partial`** (including `partial (unit-ceiling)`), run the **symbol-level satisfaction check** before refusing:
+
+- The dependency entry names the imported symbols / artifacts (per [GROUNDING-PROTOCOL](../to-implementation/GROUNDING-PROTOCOL.md) "Foundational type ownership", consumer entries name the imported symbol). For each named symbol: verify it exists on disk (grep the producer leaf's `Files to Create` / `Files to Modify` paths) AND the producer's code builds (build exit 0, or the symbol lives in a committed / generated artifact).
+- **All named symbols land** → proceed; record `symbol-level dep satisfaction: <dep> partial, but <symbols> landed (grep + build verified)` in this Run block right after the build-context header.
+- **Entry names no symbols, OR any symbol missing / build fails** → **refuse**, print blocking deps, suggest user run those first. If the entry lacks symbol names, also suggest a `/to-implementation` retrofit to name the imported symbols — without names the check can't be mechanical.
+- **`blocked` deps always refuse** — blocked means an escalation is pending, not merely incomplete.
+
+Rationale: umbrella2 loop dogfood (2026-06-03/04) — 5 of the loop's human interventions were exactly this judgment ("dep `partial` but `ReplicationSubspace` / codegen already landed, verified on disk"). The check is mechanical; the human shouldn't be the one running it.
+
+### Pending-premise ADR gate
+Grep this leaf's `design.md` + `implementation.md` for ADR references (`ADR-\d{4}` / `docs/adr/` paths). If any referenced ADR carries `Status: proposed` with a non-empty `## Pending premises` block (written by `/decompose-design`'s gear-2 ADR offering, meant to be verified + flipped by `/to-implementation` Convergence #8) → **refuse**. The leaf would be built on facts nobody verified. Print the ADR + its unverified premises; tell the user to run `/to-implementation` on this leaf — its grounding verifies the premises and flips the ADR to `accepted`, or escalates a refuted premise. **Never verify-and-flip inline here** — premise verification is judgment + trace work that belongs at a checkpointed station; AFK build must not self-authorize its own foundation.
 
 ### Fingerprint check
 For every entry in `## Files to Modify` with `file:line @ symbol`: Read the file at the cited line range; confirm `symbol` is present at or adjacent. Mismatch → [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md) category 1. **Never silently update an anchor.**
@@ -84,6 +96,10 @@ If this invocation broadly touches the leaf (initial landing, major refactor, et
 
 If this invocation targets a known subset of ACs (closing a single carry-over, wiring one feature) → mark the Run header `(scope: AC<n>, ...)`; `#### Acceptance walk` becomes optional; **but then you must update the leaf's top-level `## Acceptance walk — current state (<date>)` section** with the new cumulative state. Don't leave a scoped Run without the current-state section — that creates the staleness gap discovered in the 2026-05-26 cdc dogfood (manifest-file-sync displaying `0/8 [x]` when actual was `6/8 [x]`).
 
+### Unit-ceiling determination (v7)
+
+After the walk: if there are **zero `[!]`** AND every `[ ]` carries an explicit **environment-gated** reason (needs e2e harness / live FDB / deploy env / integration-only counter), the leaf has reached its **unit-layer ceiling** — nothing further is achievable in the unit harness. Status decision is **`partial (unit-ceiling)`**, and under `/loop` the next ready leaf starts immediately — do NOT wait for user confirmation of an expected partial. An `[ ]` whose reason is "test not written yet" / "didn't get to it" is NOT environment-gated — that leaf is plain `partial` and stays in the queue. Rationale: umbrella2 dogfood — 46/49 ACs were e2e-gated, so every leaf's best unit-phase outcome was `partial`; without this status the loop stalled on each one asking a human "is this partial acceptable?".
+
 ## Selective triggers
 
 - **ADR write-back**: any Open Item tagged `[ADR candidate (foundational)]` / `(cross-leaf)` / `(user-facing)` / bare `[ADR candidate]` → after Green, invoke `/grill-with-docs` to write the ADR(s) to `docs/adr/`. Don't ship a leaf with unresolved blocking ADR candidates. `(leaf-local)` and `(uncertain)` tags are advisory — leave them in place; they do not block `done`.
@@ -116,10 +132,17 @@ If this Run is scoped, also update the leaf's top-level `## Acceptance walk — 
 
 If this leaf has zero scoped Runs (all Runs are full), the current-state section is optional; latest full-Run walk is authoritative.
 
+### Promote verified command tags (v7)
+
+Any `## Build / Test / Run` command tagged `(assumption)` / `(needs human confirm)` that **actually ran and succeeded** in this Run: edit the tag in place to `(verified — <date> Run)`. The Run block's `#### Tests run` line records the promotion — that's the mandatory audit trail, so the flip is never silent. One success = promoted for all subsequent runs. Rationale: umbrella2 dogfood — 18 `docker exec` build commands were re-confirmed leaf after leaf because promotions lived only in Run-block notes while the body stayed `(needs human confirm)` forever. **Never demote `(verified)` in place** on a failure — log the failure in the Run block and surface; demotion is a judgment call.
+
+In-place edits in `implementation.md` are sanctioned at exactly two targets: the current-state section (above) and these tag promotions. Run blocks remain append-only.
+
 ### Update `IMPLEMENTATION-DAG.md`
 Maintain a `## Leaf Status` section (create on first run if absent). For this leaf write one of:
 - `done` — convergence checklist all `[x]`, acceptance all `[x]`
 - `partial` — some `[!]` / `[ ]` with reasons
+- `partial (unit-ceiling)` — zero `[!]`, every `[ ]` environment-gated; unit-layer ceiling reached. Leaf selection skips it; reopens when an e2e environment lands (`/to-e2e` journeys) or a human edits the row back to `partial`
 - `blocked` — escalation triggered, awaiting upstream
 
 Include timestamp. After update, **echo the next ready leaf** for `/loop /to-build` or for the user.

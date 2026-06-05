@@ -5,8 +5,8 @@ A leaf is marked `done` in `IMPLEMENTATION-DAG.md`'s `## Leaf Status` **only whe
 ## The checks
 
 ### 1. Pre-flight gates passed
-**Pass:** Hard deps all `done`; fingerprint check ran on every `Files to Modify` entry and either matched or was updated per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md); `## Build context` anchored (see check 11).
-**Fail:** A hard dep missing OR fingerprints not checked OR build-context anchor not verified.
+**Pass:** Hard deps each `done` OR `partial` with the symbol-level satisfaction check passed and recorded in the Run block; fingerprint check ran on every `Files to Modify` entry and either matched or was updated per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md); `## Build context` anchored (see check 11).
+**Fail:** A hard dep missing or `blocked`, OR a `partial` dep proceeded without the recorded symbol-level check, OR fingerprints not checked, OR build-context anchor not verified.
 **Fix:** Resolve prereqs OR re-run pre-flight properly.
 
 ### 2. Tests run via TDD (delegated)
@@ -35,14 +35,14 @@ A leaf is marked `done` in `IMPLEMENTATION-DAG.md`'s `## Leaf Status` **only whe
 **Fix:** Write the log.
 
 ### 7. Blocking ADR candidates resolved
-**Pass:** No `[ADR candidate (foundational)]` / `(cross-leaf)` / `(user-facing)` / bare `[ADR candidate]` tags remain in `## Open Items` — each has been written as an ADR (via `/grill-with-docs`) or explicitly downgraded to `(leaf-local)` / `(uncertain)` with named-alternatives rationale per [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) "hand-wave failure mode". `(leaf-local)` and `(uncertain)` tags are advisory and allowed to remain.
-**Fail:** Untouched blocking-qualifier tags (`(foundational)` / `(cross-leaf)` / `(user-facing)` / bare) shipped as `done`.
-**Fix:** Decide per candidate — write ADR, OR formally downgrade with named alternatives, OR (rare) re-classify. Don't ship hidden architectural decisions.
+**Pass:** No `[ADR candidate (foundational)]` / `(cross-leaf)` / `(user-facing)` / bare `[ADR candidate]` tags remain in `## Open Items` — each has been written as an ADR (via `/grill-with-docs`) or explicitly downgraded to `(leaf-local)` / `(uncertain)` with named-alternatives rationale per [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) "hand-wave failure mode". `(leaf-local)` and `(uncertain)` tags are advisory and allowed to remain. AND no ADR cited by this leaf (`design.md` or `implementation.md`) carries `Status: proposed` with a non-empty `## Pending premises` block — the pre-flight pending-premise ADR gate verified this.
+**Fail:** Untouched blocking-qualifier tags (`(foundational)` / `(cross-leaf)` / `(user-facing)` / bare) shipped as `done`, OR leaf shipped `done` while citing a pending-premise `proposed` ADR — an unverified foundation (the skip-`/to-implementation` bypass).
+**Fix:** Decide per candidate — write ADR, OR formally downgrade with named alternatives, OR (rare) re-classify. Don't ship hidden architectural decisions. For pending-premise ADRs: route to `/to-implementation` to verify the premises and flip the ADR — never flip inline here.
 
-### 8. Tag promotions / corrections suggested
-**Pass:** Each `(assumption)` / `(needs human confirm)` command that actually ran has a tag promotion (or correction) note in the Execution Log.
-**Fail:** Stale tags left silently.
-**Fix:** Add notes in Execution Log. Actual `implementation.md` body tag updates may come from a future `/to-implementation` pass or manual edit.
+### 8. Tag promotions / corrections applied
+**Pass:** Each `(assumption)` / `(needs human confirm)` command that actually ran has a tag promotion (or correction) note in the Execution Log, AND each successful one had its body tag promoted in place to `(verified — <date> Run)` per SKILL.md "Promote verified command tags".
+**Fail:** Stale tags left silently, OR a successfully-run command's body tag still reads `(needs human confirm)` (forces re-confirmation on every subsequent run — the umbrella2 18-command tax).
+**Fix:** Add notes in Execution Log + apply the in-place promotion. Failures never demote `(verified)` in place — log and surface.
 
 ### 9. Security review when triggered
 **Pass:** If `## Files to Modify` or `## Code Touched` includes auth / crypto / RBAC / cross-cluster comm paths, `/security-review` was invoked and its result logged under `#### Escalations`.
@@ -67,4 +67,5 @@ A leaf is marked `done` in `IMPLEMENTATION-DAG.md`'s `## Leaf Status` **only whe
 |---|---|
 | `done` | All 11 checks pass (or #9 skipped honestly) |
 | `partial` | Checks 1, 3, 5, 6, 10, 11 pass; some `[!]` / `[ ]` in acceptance with reasons |
+| `partial (unit-ceiling)` | Checks 1, 3, 5, 6, 8, 10, 11 pass; **zero `[!]`**; every `[ ]` reason is environment-gated (e2e harness / live FDB / deploy env). Unit-layer ceiling reached — `/loop` auto-continues to the next ready leaf without user confirmation |
 | `blocked` | A drift escalation triggered (categories 2, 3, 4, 6 in DRIFT-PROTOCOL) — leaf waits on upstream skill action |

@@ -54,6 +54,9 @@ Every name in *Boundary & Interface*, *Upstream Dependencies*, and *Downstream C
 
 Naming without any tag is forbidden — that's the failure mode. If naming differs from existing code, reuse the real name or propose a renaming ADR.
 
+**3. New-plumbing birth certificate.**
+Any design that adds a field / pipe / protocol layer to "carry value X to Y" must first prove **X is not already reachable at Y today** — run the refutation-framed hop-by-hop trace per [CONVERGENCE-CHECKLIST.md](./CONVERGENCE-CHECKLIST.md) check 8c. "The value isn't there" is the most expensive class of false claim: it births a whole new protocol layer where a few-line Assert sufficed, and unlike an `(assumption)` it bypasses user adjudication once "grounded". Same family as the prior lesson: M3.0a once reinvented `ObjectAM.Put` because access primitives weren't grepped first.
+
 ## The fifteen questions
 
 ### 1. Purpose
@@ -76,6 +79,8 @@ What must always be true. What can go wrong. How failures surface to callers (re
 
 ### 7. Risks & unknowns
 The speculative parts. Anything you're not sure about belongs here — it informs the Open Questions list at checkpoint time.
+
+**Embedded suggestions need their own grounding.** If an Open Question carries a leaning ("suggest extending struct X"), the suggestion itself must carry an anchor — the fact that makes it viable, `→ file:line` — or be explicitly marked `(ungrounded preference)`. Downstream must not treat an ungrounded suggestion as half a decision. The question half of an OQ is policed by 8a; the suggestion half was previously a vacuum — field case: "suggest extending RPCError struct" wasn't grounded against the RPC channel (the error field was a plain string; the response was dropped on error), and build reversed it.
 
 ### 8. Candidate child modules
 2–5 names, each with a one-line purpose. Apply the **deletion test** from `improve-codebase-architecture`: if you imagine removing this child and the complexity simply moves elsewhere, fold it back into the parent — it wasn't a real module.
@@ -163,6 +168,8 @@ Skip if the system has no multi-actor scenarios (rare). Otherwise, list **3-5 sc
 - **Scenario** (one sentence): e.g., "two operators issue `delete` on same resource simultaneously"; "user request lands while background worker is mid-commit"; "system restart mid-transaction".
 - **Owning child** (single point that serializes / arbitrates): where is the mutex / single-leader / FDB transaction boundary?
 - **Race risk** (one sentence on what's still possible): even with the serializer, what races remain? acceptable or surface?
+
+**Always walk this scenario — cross-time ownership transfer** (it falls in the crack between the anomaly and concurrency lenses): can the same resource / key change owner along a failure path? When cleanup logic (rollback / GC / sweep) deletes it, **what guarantees it still belongs to this transaction**? Field case: the loser's idempotent rollback deleted a key that by then belonged to the concurrent winner (clobber) — a dual-anchor evidence chain had "verified" the reuse path and still missed it. Honest expectation: design-time recall for this class has a ceiling; this scenario raises the odds, build-time remains the final review.
 
 If no clear single-owner for a scenario → racing children → surface as Open Question. Concurrency-without-owner is the recipe for "occasionally produces inconsistent state and we can't reproduce it" production bugs.
 
