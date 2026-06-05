@@ -107,6 +107,7 @@ Tags **without a qualifier** (`[ADR candidate]` bare) appear in pre-v5 `implemen
 
 Tagged items must be resolved before a leaf can be declared `Status: ready` OR, in the case of `(leaf-local)` / `(uncertain)`, explicitly accepted as advisory:
 - Write the ADR via `/grill-with-docs` (canonical path) — places it under `docs/adr/000N-slug.md`.
+  - **Premise gate**: "decided once" locks the decision *slot*, not its *content*. An ADR whose factual premises include unverified `(assumption)`s (e.g., 8c-downgraded in `/decompose-design`) is written as `Status: proposed` plus a `## Pending premises` block (each unverified premise + where its trace stalled), and only flips to `accepted` after `/to-implementation` verifies every listed premise during leaf grounding. Cross-leaf wire contracts are NOT exempt — they are exactly where a crowned false premise is most expensive.
 - OR for `(uncertain)` only: explicitly downgrade with the alternatives-and-rationale write-up (named alternatives + rejection reasons, see "hand-wave failure mode" above), recorded in Execution Log or Open Items.
 - OR for `(leaf-local)` only: accept as implementer's call; no ADR needed.
 
@@ -114,9 +115,9 @@ Tagged items must be resolved before a leaf can be declared `Status: ready` OR, 
 
 | Skill | Hook |
 |---|---|
-| `/decompose-design` self-grill (planned) | When writing each module's Open Questions, review against this trigger list. Tag in design.md so the implementation phase doesn't have to re-discover. |
-| `/to-implementation` Convergence Check #8 | Review Open Items + `## Implementation-Driven Design Changes` against this list before checkpoint. Tag survivors. |
-| `/to-build` pre-flight | Refuse to declare leaf `done` if any blocking-qualifier tag (`(foundational)` / `(cross-leaf)` / `(user-facing)` / bare) remains. `(leaf-local)` and `(uncertain)` are advisory and allowed to remain. |
+| `/decompose-design` checkpoint ADR offering | Review each module's decisions + Open Questions against this trigger list; tag in design.md so the implementation phase doesn't have to re-discover. Two-gear offering: all premises 8c-verified → may go `accepted`; any 8c-downgraded `(assumption)` premise → `proposed` + `## Pending premises` block only. |
+| `/to-implementation` Convergence Check #8 | Review Open Items + `## Implementation-Driven Design Changes` against this list before checkpoint. Tag survivors. Also verify `## Pending premises` of any cited `proposed` ADR — all verified → flip to `accepted`; any refuted → escalate to user. |
+| `/to-build` pre-flight | Refuse to declare leaf `done` if any blocking-qualifier tag (`(foundational)` / `(cross-leaf)` / `(user-facing)` / bare) remains. `(leaf-local)` and `(uncertain)` are advisory and allowed to remain. Also refuse (pre-flight gate) when a cited ADR carries `Status: proposed` + non-empty `## Pending premises` — verification belongs to `/to-implementation`, never inline. |
 | `/design-review` (C) check | Severity per qualifier: `(foundational)` / `(cross-leaf)` / `(user-facing)` / bare → `[BLOCKING]`; `(leaf-local)` / `(uncertain)` → `[ADVISORY]`. Only `[BLOCKING]` contributes to verdict's "N blocking signals" tally. |
 | `/grill-with-docs` ADR offering | Use the matched category as the first-paragraph framing of the ADR's Context section. |
 | `/distill-design` Step 2.5 (ADR-worthiness review) | For every Accepted/Draft ADR retained as Proven/Probable/Suspect, run base test + 5-categories + edge-case reject + over-tagging litmus. Over-tagged / Placeholder-only → drop to Discarded with reason; Borderline → flag in CHARTER Cluster summary. Hand-wave-bar rules apply to user override. See `/distill-design` SKILL.md Step 2.5 + CONVERGENCE-CHECKLIST.md #14. |

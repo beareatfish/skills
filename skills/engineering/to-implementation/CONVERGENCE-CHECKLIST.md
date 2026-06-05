@@ -61,6 +61,13 @@ Review Open Items AND any decision in `## Implementation-Driven Design Changes` 
 
 When `[ADR candidate (foundational | cross-leaf | user-facing)]` items exist, the checkpoint protocol offers to write the ADR via `/grill-with-docs` before declaring leaf `done`. `(leaf-local)` and `(uncertain)` items do not block `ready` status but surface in `/design-review` as `[ADVISORY]`.
 
+**Pending-premise flip (proposed ADRs).** If this leaf cites an ADR whose `Status: proposed` carries a `## Pending premises` block (written by `/decompose-design`'s gear-2 ADR offering when a factual premise was an unverified assumption):
+
+- During grounding, verify each listed premise with a **refutation-framed hop-by-hop dataflow trace** (same standard as decompose-design CONVERGENCE 8c: producer → every intermediate copy/serialization → consumer, each hop the same value).
+- **All premises verified** → flip the ADR to `accepted`; record the verifying anchors in the ADR's `## Status` block (≤ 2 lines) and in this leaf's Grounding Log.
+- **Any premise refuted** → STOP. Surface at the checkpoint; do NOT silently redesign around it — the ADR and every leaf citing it need user adjudication (typically `/grill-with-docs` re-grill, or `/pivot-design` if the decision already shaped ≥ 3 artifacts).
+- A cited pending-premise ADR that was neither verified nor escalated is a **Fail** for this check.
+
 ### 9. Status field matches reality
 **Pass:** `Status: ready` is present and `Blocked on` is absent OR omitted, OR `Status: partial` is present with a non-empty `Blocked on` list.
 **Fail:** Claims `ready` but checks 1-7 had gaps that were papered over; or `partial` with no `Blocked on`.
@@ -81,6 +88,14 @@ When `[ADR candidate (foundational | cross-leaf | user-facing)]` items exist, th
 **Fix:** Re-read PHASE.md; ensure frontmatter + Acceptance Criteria + Phase N+1 stub section + Cross-Phase Invariants section all reflect what PHASE.md says about this leaf. Out-of-scope leaves should never reach this check — they shouldn't have `implementation.md` at all this phase.
 
 (This check is a no-op when PHASE.md is absent — single-phase projects or pre-phase invocations skip phase-awareness entirely.)
+
+### 11. Deferred cost-basis re-review (mechanism changed?)
+
+Enforced **regardless of PHASE.md presence** (unlike #10) — `## Deferred` entries live in design.md.
+
+**Pass:** For each `## Deferred` entry in this leaf's ancestor design.md chain whose `Basis:` is `cost(mechanism assumption: …)`: either the mechanism this leaf's grounding actually landed on matches the recorded assumption, OR the mismatch is surfaced at the checkpoint as "mechanism changed — does the phase split still hold?" for user re-adjudication. No-op when no cost-based deferrals touch this leaf's scope.
+**Fail:** Grounding landed a mechanism that contradicts or replaces a deferral's recorded mechanism assumption, and the deferral was not flagged — the phase economics silently became sand.
+**Fix:** List the affected deferred item(s) at the checkpoint. Do NOT auto-pull deferred work into scope or rewrite PHASE.md — phasing is the user's call. (Field case: tombstone deferred on "separate guard entry + read-write txn merge = expensive"; mechanism became a Put-op attribute, marginal cost ≈ 0, item moved into phase 1 — painless because the cross-phase invariant held.)
 
 ## Note on partial leaves
 

@@ -173,12 +173,12 @@ This section is the current state of record; supersedes per-Run `#### Acceptance
   - Scoped Run: 3 mandatory (Tests / Drifts / Escalations); `#### Acceptance walk` optional. If omitted, **the current-state section must exist and be updated**.
 - **`(scope: ...)` marker** on Run header is required for scoped Runs. Format: `### Run: <timestamp> — (scope: AC<n>[, AC<m>...])`. Lists AC IDs only; one criterion per ID. `(scope: refactor)` / `(scope: wire-X)` / etc. is allowed for non-AC-targeted runs (e.g., pure refactor with regression assertion) but must explain in `#### Tests run` what was reverified.
 - **Status decision line is mandatory and must match `## Leaf Status` written to `IMPLEMENTATION-DAG.md`.**
-- **Tag promotion suggestions explicit** in Tests-run subsection. Never silently flip a tag in `implementation.md`'s body; record the suggestion in the Run block and let a future `/to-implementation` pass (or human edit) promote it.
+- **Tag promotions explicit** in Tests-run subsection. (to-build v7+) A command that ran and succeeded is promoted **in place** in the `## Build / Test / Run` body to `(verified — <date> Run)` by the writeback step — the Run-block note is the mandatory audit trail, so the flip is never silent. Failures never demote `(verified)` in place — log + surface. (Pre-v7 behavior — note-only, body flip deferred to a future `/to-implementation` pass — caused the umbrella2 re-confirmation tax: 18 commands re-confirmed leaf after leaf.)
 - **Repo + branch + commit range** recorded so the orchestrator (or `/to-issues`) can correlate runs with PRs.
 - **Build-context header is mandatory** in every Run (full or scoped). Same 3 lines as v1.
 - **Spec version compatibility**: on entry, `/to-build` reads `implementation.md`'s `spec-version` frontmatter per [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md). If lower than what `/to-build` requires, refuse and recommend running `/to-implementation` to retrofit before AFK execution.
 - **Current-state section is owned by `/to-build`'s writeback step** when scoped Runs occur. Other skills (e.g., `/verification-overview`) READ this section but do not mutate it.
-- **In-place edits**: only the current-state section may be in-place edited across runs. `### Run:` blocks remain append-only.
+- **In-place edits**: two sanctioned targets — the current-state section, and `## Build / Test / Run` tag promotions (to-build v7+). `### Run:` blocks remain append-only.
 
 ## v1 → v2 → v3 migration
 

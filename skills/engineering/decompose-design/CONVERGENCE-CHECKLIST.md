@@ -37,13 +37,13 @@ The four user-stated criteria (reasonable complexity, clear details, clear inter
 **Fix:** Either narrow the interface (push the prerequisite into a fixture/seam) or admit this module is not yet a real boundary and absorb it into its parent.
 
 ### 7. Open Questions is empty OR all entries are explicitly flagged for the user
-**Pass:** Either no open questions remain, or each remaining question is phrased as a yes/no or pick-one decision the user can answer at the checkpoint.
-**Fail:** Open Questions contains vague worries ("might be a problem with caching") that aren't actionable.
-**Fix:** Sharpen each item into a decision request, or resolve it by exploring code/docs.
+**Pass:** Either no open questions remain, or each remaining question is phrased as a yes/no or pick-one decision the user can answer at the checkpoint. Any leaning / recommendation embedded in an entry carries its own anchor (`→ <file:line>` for the fact that makes it viable) or is explicitly marked `(ungrounded preference)`.
+**Fail:** Open Questions contains vague worries ("might be a problem with caching") that aren't actionable, OR an entry embeds a recommendation ("suggest extending struct X") that is neither anchored nor marked `(ungrounded preference)` — downstream treats ungrounded suggestions as half-decisions.
+**Fix:** Sharpen each item into a decision request, or resolve it by exploring code/docs. For embedded suggestions: ground the fact that makes the suggestion viable, or tag it `(ungrounded preference)`.
 
 ### 8. Brownfield grounding (when existing code is present)
 
-Two sub-checks, both must pass.
+Three sub-checks, all must pass.
 
 **8a. Citation tagging.**
 **Pass:** Every name in *Dependencies* and *Boundary & Interface* carries one of `→ <file:line>`, `(new)`, or `(assumption: …)`. The `## Code Touched` block at the top of the doc lists at least one real grep / file read for this module.
@@ -55,7 +55,14 @@ Two sub-checks, both must pass.
 **Fail:** More than half the names are speculative — the module is greenfield-disguised, or pre-grill was too shallow.
 **Fix:** Grep harder — most names probably do exist under a near-variant naming. If they really don't, write a single sentence in *Open Questions* acknowledging "this module is largely new vs the rest of the tree; user should sanity-check whether it belongs at this layer."
 
-(Skip both checks for greenfield projects — no codebase to ground against yet.)
+**8c. Negative-claim dataflow grounding.**
+Applies to **runtime-value claims** of the form "X is dropped / X is always N / X doesn't exist / X is already available" — when the claim is the reason a new field / pipe / protocol layer exists, or the reason some work is omitted.
+**Pass:** Every such claim carries a **hop-by-hop trace chain** — the value's full path from producer to this feature's consumption point (`→ produced <file:line> → every intermediate assignment / copy / serialization <file:line> → consumed <file:line>`), each hop confirmed to be the same copy of the same value. OR the claim is downgraded to `(assumption: …)` and copied into *Open Questions*.
+**Fail:** Such a claim has only a single anchor or two endpoint anchors. A one-line grep proves "this line writes -1"; endpoint anchors prove "both code sites exist" — neither proves the middle is the same value (field case: `-1` was written to a hash-key *copy* while the wire carried the live object — both anchors true, claim false).
+**Fix:** Delegate a **refutation-framed trace** to a general-purpose subagent — task phrased as "try to prove the value IS still reachable at the consumption point", not "find evidence supporting the claim". Traces ≤ 2 hops within one file may be done inline in main context. If the trace stalls → mark `(assumption)` and let 8a route it into *Open Questions* for user adjudication.
+**Rationale:** A false claim with a true anchor is MORE dangerous than an `(assumption)` — assumptions get user adjudication via 8a; "grounded" false facts bypass every human review point and become foundation. A false "X isn't there" births an entire protocol layer (proto fields + dual paths + compat matrix + a dedicated leaf + an Accepted ADR) where a 5-line Assert sufficed. New plumbing's birth certificate must survive one refutation attempt.
+
+(Skip checks 8a–8c for greenfield projects — no codebase to ground against yet.)
 
 ### 9. Size budget respected
 **Pass:**
@@ -92,9 +99,9 @@ Two sub-checks, both must pass.
 **Fix:** Restart from Step A. The methodology separation exists because mixing the steps consistently produces decompositions that look fine at decompose time but surface cross-leaf surprises at `/to-implementation` time. Take the time hit here — it pays back 10x later.
 
 ### 13. Deferred items carry cross-phase invariants (phase-aware decomposition)
-**Pass:** `## Deferred` section is either (a) "None — this iteration is the only intended phase.", OR (b) every entry carries: brief description + target phase tag (`phase 2 | phase 3 | phase 2+ | unknown`) + **concrete cross-phase invariant** — one sentence describing what THIS iteration's design / schema / interface must preserve so the deferred work can land cleanly in a future iteration. Entries do not duplicate `## Non-Purpose` items (never-goals).
-**Fail:** A deferred item is named without a target phase, OR without a cross-phase invariant, OR with a vague invariant ("keep things flexible" / "design extensibly" / "leave room for it"), OR the item is actually a never-goal that should be in `## Non-Purpose`.
-**Fix:** For each deferred item, articulate the SPECIFIC invariant — e.g., "current schema must reserve byte 0 for `origin_cluster_id`", "current `mirror_meta` key must be composite `(mirror_id, source_id)` not bare `mirror_id`", "current RPC namespace must not commit to single-source semantics in field names". If genuinely no invariant is needed for a deferred item, that's suspicious — verify it isn't actually a never-goal (move to `## Non-Purpose`) or a leaf-local implementation detail (drop entirely; not at design layer).
+**Pass:** `## Deferred` section is either (a) "None — this iteration is the only intended phase.", OR (b) every entry carries: brief description + target phase tag (`phase 2 | phase 3 | phase 2+ | unknown`) + **concrete cross-phase invariant** — one sentence describing what THIS iteration's design / schema / interface must preserve so the deferred work can land cleanly in a future iteration — + **deferral basis**: `cost(mechanism assumption: …)` (the assumed mechanism named in one sentence) OR `risk(…)` OR `dependency(…)`. Entries do not duplicate `## Non-Purpose` items (never-goals).
+**Fail:** A deferred item is named without a target phase, OR without a cross-phase invariant, OR with a vague invariant ("keep things flexible" / "design extensibly" / "leave room for it"), OR without a deferral basis, OR with a `cost` basis that doesn't name the assumed mechanism, OR the item is actually a never-goal that should be in `## Non-Purpose`.
+**Fix:** For each deferred item, articulate the SPECIFIC invariant — e.g., "current schema must reserve byte 0 for `origin_cluster_id`", "current `mirror_meta` key must be composite `(mirror_id, source_id)` not bare `mirror_id`", "current RPC namespace must not commit to single-source semantics in field names". If genuinely no invariant is needed for a deferred item, that's suspicious — verify it isn't actually a never-goal (move to `## Non-Purpose`) or a leaf-local implementation detail (drop entirely; not at design layer). For the basis: **phase economics is a function of mechanism** — when a `cost`-based deferral's assumed mechanism is later contradicted by `/to-implementation` grounding, its Convergence #11 forces re-review ("mechanism changed — does the phase split still hold?"). Field case: tombstone's phase-2 deferral assumed "separate guard entry + read-write txn merge = expensive"; the real mechanism (a Put-op attribute) made marginal cost ≈ 0 and the deferral evaporated same-day — painlessly, because the cross-phase invariant held.
 
 ## Calibration note
 

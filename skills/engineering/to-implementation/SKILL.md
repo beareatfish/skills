@@ -1,7 +1,7 @@
 ---
 name: to-implementation
 description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-issues`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
-spec-version: 9
+spec-version: 10
 spec-history:
   v1: initial release
   v2: '@ symbol fingerprints + Convergence Check #8 ADR review + Implementation-Driven Design Changes section'
@@ -12,6 +12,7 @@ spec-history:
   v7: 'Cross-phase invariant allocation switched from per-leaf grep heuristic to explicit `owned by` field consumption (phase v2+ PHASE.md). For each PHASE.md invariant''s owned-by list, every named leaf MUST carry the invariant in its `## Cross-Phase Invariants Honored` section. Legacy phase v1 PHASE.md (no owned-by field) falls back to v6 content-matching with warning surfaced to user.'
   v8: 'Session handoff trigger — between-leaf `/handoff` at ≥70% context OR ≥3 leaves processed in this session; mirrors `/to-build`''s and `/decompose-design` v6''s same-named trigger. Closes the fact-2 (context budget) asymmetry: filesystem-as-substrate already supports cross-session resume via BFS work-item scan, but multi-leaf processing was previously single-session implicit. New ## Selective triggers section.'
   v9: 'Prelude OBL sweep — reads pipeline-shared/OBLIGATIONS.md and refuses on OBL-02 (stale DAG after pivot defer). DAG `## Leaf Status` emission carries `Layer: unit|shipped` field per OBL-01 (defaults to `unit` on first emission). Step 6 DAG emission writes the field; field is lazy-migrated on existing DAGs by to-build/pivot-design prelude sweeps.'
+  v10: 'Companion to decompose-design v9 (catalog-version-guard grounding lesson). Convergence #8 adds Pending-premise flip — leaves citing a gear-2 `proposed` ADR must verify its `## Pending premises` via refutation-framed hop-by-hop dataflow trace, then flip to `accepted` (refuted premise → STOP, escalate to user). New Convergence #11 — deferred cost-basis re-review: when grounding lands a mechanism contradicting a `## Deferred` entry''s `cost(mechanism assumption: …)`, surface "mechanism changed — does the phase split still hold?" at checkpoint; never auto-pull scope.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity matrix). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter + augment protocol). [OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — prelude sweep refuses on OBL-02 (stale DAG after pivot defer); Step 6 DAG emission writes OBL-01 `Layer` field. [RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #1 (ANCHOR format) + #2 (spec-version frontmatter) catch malformed `implementation.md` at write time instead of `/to-build` pre-flight.
