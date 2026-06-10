@@ -1,7 +1,7 @@
 ---
 name: to-implementation
 description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-issues`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
-spec-version: 10
+spec-version: 12
 spec-history:
   v1: initial release
   v2: '@ symbol fingerprints + Convergence Check #8 ADR review + Implementation-Driven Design Changes section'
@@ -13,6 +13,8 @@ spec-history:
   v8: 'Session handoff trigger — between-leaf `/handoff` at ≥70% context OR ≥3 leaves processed in this session; mirrors `/to-build`''s and `/decompose-design` v6''s same-named trigger. Closes the fact-2 (context budget) asymmetry: filesystem-as-substrate already supports cross-session resume via BFS work-item scan, but multi-leaf processing was previously single-session implicit. New ## Selective triggers section.'
   v9: 'Prelude OBL sweep — reads pipeline-shared/OBLIGATIONS.md and refuses on OBL-02 (stale DAG after pivot defer). DAG `## Leaf Status` emission carries `Layer: unit|shipped` field per OBL-01 (defaults to `unit` on first emission). Step 6 DAG emission writes the field; field is lazy-migrated on existing DAGs by to-build/pivot-design prelude sweeps.'
   v10: 'Companion to decompose-design v9 (catalog-version-guard grounding lesson). Convergence #8 adds Pending-premise flip — leaves citing a gear-2 `proposed` ADR must verify its `## Pending premises` via refutation-framed hop-by-hop dataflow trace, then flip to `accepted` (refuted premise → STOP, escalate to user). New Convergence #11 — deferred cost-basis re-review: when grounding lands a mechanism contradicting a `## Deferred` entry''s `cost(mechanism assumption: …)`, surface "mechanism changed — does the phase split still hold?" at checkpoint; never auto-pull scope.'
+  v11: 'Wire-item grounding mode (`--wire`) — umbrella2 2026-06-10 restore-filter drift: wire-up / e2e-smoke had no grounding contract, so AFK build improvised. Produces tree-wide `docs/design/WIRE-CONTRACTS.md` (one `## Wire item:` section per cross-leaf glue item): Seam + Behavior-ownership table (single-owner-per-behavior invariant) + DO-NOT list (`[hand]` from the ownership table''s other side + `[auto: reverted-ADR]` from grepping cited ADRs for reverted/superseded/回退/tombstone) + documented Orchestration order + Anchors + smoke ACs. `/to-build` v8 wire-item target consumes it; DRIFT-PROTOCOL category 7 reads its DO-NOT list. Undecided ownership → `[ADR candidate (cross-leaf)]` → /grill-with-docs, never pick a side. Augment-not-rewrite on re-run.'
+  v12: 'Seam-keyed立项 (2026-06-10 dogfood on umbrella2: the actual restore-filter drift seam was NOT a standalone DAG row — it lived INSIDE the `mirror-create-restore` leaf, which spans catalog-Go + dbaas-Python; v11''s "non-leaf DAG row only" detection would have missed it entirely). Wire contract now keys on a **seam** with `Seam-kind: dag-row | leaf-internal`. New entry trigger (b): a leaf whose `## Files to Modify/Create` spans ≥2 modules or ≥2 languages is a leaf-internal seam needing a contract section (leaf keeps its normal implementation.md). Section template gains `**Seam-kind**` field.'
 ---
 
 Shared protocols: [ANCHOR.md](../pipeline-shared/ANCHOR.md) (`file:line @ symbol` format + drift severity matrix). [ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (5 default-ADR-worthy categories). [SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter + augment protocol). [OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — prelude sweep refuses on OBL-02 (stale DAG after pivot defer); Step 6 DAG emission writes OBL-01 `Layer` field. [RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #1 (ANCHOR format) + #2 (spec-version frontmatter) catch malformed `implementation.md` at write time instead of `/to-build` pre-flight.
@@ -123,6 +125,56 @@ After writing, echo the topological order inline so the user sees it without ope
 
 - **Session handoff**: between leaves — after the checkpoint completes (step 5), before popping the next work-item leaf — if context usage ≥ 70% OR ≥ 3 leaves processed in this session → invoke `/handoff` and stop. The next session resumes via Resume Detection's BFS work-item scan; filesystem state is authoritative (design.md / implementation.md / DAG / PHASE all on disk), no in-context handoff payload needed. Mirrors `/to-build`'s and `/decompose-design`'s same-named trigger. Rationale: each leaf costs context read (5+ files: design.md + parent chain + CODEBASE-SURVEY + CONTEXT + DAG + PHASE) + grounding (`≥ 3 fresh greps + ≥ 3 file reads`) + template fill + convergence + checkpoint — order-of-magnitude comparable to a `/to-build` leaf, so the threshold is the same.
 
+## Seam grounding (v12 — `--wire` mode)
+
+A **wire contract** grounds a **seam** — a cross-module / cross-language behavior boundary where one side must NOT re-implement what the other side owns. Two shapes (v12 — broadened from the v11 "non-leaf DAG row only" assumption, which the 2026-06-10 dogfood proved too narrow):
+
+- **`seam-kind: dag-row`** — cross-leaf glue that is its own `IMPLEMENTATION-DAG.md ## Leaf Status` row (an RPC bridge, a dispatch/apply step). No `design.md` directory, never gets an `implementation.md`.
+- **`seam-kind: leaf-internal`** — a seam that lives **inside one leaf** whose `## Files to Modify` / `## Files to Create` span ≥ 2 modules or ≥ 2 languages (e.g., `mirror-create-restore` owns both catalog-Go restore AND dbaas-Python `mirror_cleanup`). This is the shape the v11 assumption missed entirely — and it is exactly where the 2026-06-10 restore-filter drift happened. The leaf still gets its normal `implementation.md`; the seam additionally gets a contract section.
+
+Either way the work is real code an AFK agent writes or debugs during wire-up / e2e smoke, and without a contract that work is pure free-hand. This mode produces the contract.
+
+**Entry**: `/to-implementation --wire` (explicit), OR auto when EITHER (a) `IMPLEMENTATION-DAG.md ## Leaf Status` carries wire-item rows (per `/to-e2e` seam detection — `dag-row` shape) lacking a `WIRE-CONTRACTS.md` section, OR (b) a leaf's `## Files to Modify/Create` spans ≥ 2 modules or ≥ 2 languages — a leaf-internal seam — with no contract section yet. The artifact is **tree-wide** `docs/design/WIRE-CONTRACTS.md` — one `## Wire item:` section per seam — sibling in spirit to `E2E-DESIGN.md` (seams are inherently cross-cutting, so they don't belong under any single leaf's directory even when `leaf-internal`).
+
+For each wire item, ground (same grep+read discipline as a leaf — see [GROUNDING-PROTOCOL.md](./GROUNDING-PROTOCOL.md)) and fill:
+
+```markdown
+## Wire item: <name> — <X → Y one-line>
+**Spec-version**: 1
+**Seam-kind**: dag-row | leaf-internal  (if leaf-internal, name the owning leaf)
+**Seam**: module `<X>` → module `<Y>` (<transport: RPC / bundle / shared KV / dispatch>)
+
+### Behavior ownership
+| Behavior | Owner (module / seam) | ADR |
+|---|---|---|
+| <behavior> | <owning module — the SINGLE place the design puts it> | ADR-XXXX D<n> |
+
+### DO-NOT (anti-goals — behaviors owned elsewhere; this wire must NOT re-implement them)
+- **<behavior>** — owned by <module> (<ADR>). [hand]
+- **<approach>** — tried + reverted (<reason>), <ADR>. [auto: reverted-ADR]
+
+### Orchestration order (documented)
+1. <step> → 2. <step> → ...  (source: <file:line @ symbol>)
+> A smoke that runs these out of order is a HARNESS bug, not a product bug (DRIFT cat 7 symptom-vs-seam).
+
+### Anchors
+- `file:line @ symbol` ×N  (the real insertion/connection points, grep+read verified)
+
+### Smoke acceptance criteria
+- [ ] <binary, observable-boundary smoke check>
+
+### Depends on
+- <leaves / other wire items that must land first>
+```
+
+**DO-NOT list — two sources:**
+- **`[hand]`** — from the seam analysis + `### Behavior ownership` table: every behavior the table assigns to the *other* side is a DO-NOT for this side. Single-owner-per-behavior is the invariant; the DO-NOT list makes it visible to the AFK agent at the moment a live debug signal tempts a second implementation.
+- **`[auto: reverted-ADR]`** — grep every ADR this wire's seam cites for `reverted` / `superseded` / `rolled back` / `回退` / `tombstone` near a named approach; list each hit so a reverted dead-end is not walked twice. This is the mechanical input to DRIFT-PROTOCOL category 7b. (Ties to memory `feedback_no_reverted_artifacts`.)
+
+If an ownership question is genuinely undecided (no ADR assigns the behavior), do NOT pick a side — surface `[ADR candidate (cross-leaf)] <behavior> ownership` and route to `/grill-with-docs`, same as foundational-type ownership. `/to-build` consumes this contract: `### Anchors` → fingerprint, `### Smoke acceptance criteria` → acceptance walk, `### Behavior ownership` + `### DO-NOT` → category-7 drift check.
+
+`WIRE-CONTRACTS.md` is augment-not-rewrite on re-run (same protocol as `implementation.md`): re-verify anchors per ANCHOR.md, re-run the reverted-ADR grep, preserve hand DO-NOT entries.
+
 ## File layout
 
 `implementation.md` is a sibling to `design.md`, same directory:
@@ -133,7 +185,7 @@ docs/design/<root>/children/<x>/
 └── implementation.md      ← produced by this skill (leaves only)
 ```
 
-Non-leaf modules (directory has `children/`) never get an `implementation.md`. `/decompose-design` handles further breakdown.
+Non-leaf modules (directory has `children/`) never get an `implementation.md`. `/decompose-design` handles further breakdown. Cross-cutting **seams** (cross-leaf glue OR leaf-internal cross-module/-language boundaries) are grounded separately in the tree-wide `docs/design/WIRE-CONTRACTS.md` (see Seam grounding above), not under any leaf directory — a leaf-internal seam's leaf still gets its own `implementation.md`.
 
 ## Greenfield variant
 

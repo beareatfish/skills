@@ -1,7 +1,7 @@
 ---
 name: to-build
 description: Execute one `implementation.md` leaf in an AFK-disciplined way — verify dependency gates and `@ symbol` fingerprints, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnose`, walk acceptance criteria as a binary checklist, escalate (never silently "make it work") on grounding drift per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md), and write back an Execution Log + update `IMPLEMENTATION-DAG.md`. Use when user wants AFK execution of a leaf produced by `/to-implementation`, mentions "AFK build", "execute leaf", or wraps in `/loop /to-build` for unattended DAG completion.
-spec-version: 7
+spec-version: 8
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
   v2: 'pre-flight Anchor build context step; refuses on missing or mismatched repo/branch/build/deploy block in IMPLEMENTATION-DAG.md; adds drift category 6 + convergence check 11'
@@ -10,6 +10,7 @@ spec-history:
   v5: 'Prelude OBL sweep step — reads pipeline-shared/OBLIGATIONS.md and discharges rows owned by to-build (currently OBL-01 DAG Layer field + OBL-02 stale-DAG-after-pivot refuse). Path A: Run-block `#### Status decision` no longer carries N/M totals; current-state section mandatory for any Run (full or scoped). See EXECUTION-LOG-FORMAT.md v3.'
   v6: 'Pending-premise ADR gate — pre-flight refuses when a cited ADR carries `Status: proposed` + non-empty `## Pending premises` (decompose-design v9 gear-2 output that /to-implementation v10 never flipped); Convergence #7 backstop. Closes the skip-station bypass: without it, skipping /to-implementation let AFK build ship leaves founded on unverified premises. Never verify-and-flip inline.'
   v7: 'AFK-throughput triad (umbrella2 2026-06-03/05 loop dogfood: 5 dep-gate overrides + 18 repeated command confirms + every-leaf-partial stalls). (1) Dep-gate symbol-level satisfaction — hard dep `partial` no longer auto-refuses: named imported symbols grep+build-verified on disk → proceed with Run-block note; unnamed or missing → refuse. (2) Build/Test/Run tag promotion in place on successful run — second sanctioned in-place edit; Run-block note remains the audit trail; never demote in place. (3) `partial (unit-ceiling)` status — zero [!] and all [ ] environment-gated → loop auto-continues; leaf selection skips unit-ceiling leaves. EXECUTION-LOG-FORMAT v4 (to-build v7+) updated accordingly.'
+  v8: 'Seam-aware grounding + drift category 7 (umbrella2 2026-06-10 restore-filter drift postmortem: wire-up / e2e-smoke had no grounding contract, so AFK improvised a per-cluster filter that revived a reverted approach and put cleanup in the wrong module). (1) Seam-aware target — a run touching a seam loads its `docs/design/WIRE-CONTRACTS.md` section (`/to-implementation --wire`), feeding fingerprint/AC-walk/DO-NOT checks; `Seam-kind: dag-row` (target IS a non-leaf wire row) OR `leaf-internal` (normal leaf owning a cross-module/-language seam — the 2026-06-10 drift shape; leaf impl.md stays primary, contract adds the guardrail); detected seam with no contract → refuse (no free-hand seam build). (2) DRIFT-PROTOCOL category 7 — 7a ownership drift (edit adds 2nd owner for a single-owner behavior → fix at seam or /pivot-design), 7b reverted-approach revival (edit re-introduces a reverted/superseded ADR approach → STOP). (3) Symptom-vs-seam pre-check in "When tests fail" — before editing product code to pass a wire/e2e smoke, confirm harness orchestration order matches the contract; mis-ordered harness is a test bug.'
 ---
 
 Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (anchor format + drift severity matrix — used by pre-flight fingerprint check). [../pipeline-shared/SPEC-VERSION.md](../pipeline-shared/SPEC-VERSION.md) (frontmatter on doc reads; consumes `implementation.md` spec-version on entry). [../pipeline-shared/ADR-TRIGGERS.md](../pipeline-shared/ADR-TRIGGERS.md) (refuses leaf `done` when blocking-qualifier `[ADR candidate (foundational|cross-leaf|user-facing)]` or bare `[ADR candidate]` tags remain unresolved; `(leaf-local)` and `(uncertain)` are advisory and don't block `done`). [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md) — prelude sweep discharges OBL-01 (DAG `Layer` field) + OBL-02 (stale-DAG-after-pivot refuse). [../pipeline-shared/RECOMMENDED-HOOKS.md](../pipeline-shared/RECOMMENDED-HOOKS.md) — optional hooks #3 (ADR-candidate qualifier on commit) + #4 (Execution Log freshness on session stop) shift to-build's CONVERGENCE #6/#7 left from "next pre-flight" to "commit/session end".
@@ -32,6 +33,17 @@ Read [../pipeline-shared/OBLIGATIONS.md](../pipeline-shared/OBLIGATIONS.md). Sel
 ### Resolve the leaf
 - Explicit path arg → use that leaf directory.
 - Otherwise → read `docs/design/IMPLEMENTATION-DAG.md`'s `## Topological order` + `## Leaf Status`; pick the first leaf in topo order that is **not yet `done`**, **not `partial (unit-ceiling)`** (unit-layer ceiling reached — nothing further achievable until an e2e environment lands or a human reopens the row), AND whose hard deps are each either `done` OR `partial` passing the dep gate's symbol-level satisfaction check (below). If none qualifies, print "no ready leaves" and stop.
+
+### Seam-aware target (v8)
+Check `docs/design/WIRE-CONTRACTS.md` (produced by `/to-implementation` wire mode) for a `## Wire item:` section whose seam this run touches. A seam contract comes in two `Seam-kind`s and both bind here:
+
+- **`dag-row`** — the resolved target *is* the wire item (a non-leaf `## Leaf Status` row, no `design.md` / `implementation.md`). The contract section **is** this run's grounding source.
+- **`leaf-internal`** — the resolved target is a normal leaf that owns a cross-module / cross-language seam (its contract names this leaf). The leaf's own `implementation.md` stays the primary grounding; the seam contract is loaded **additionally** as the category-7 guardrail. This is the shape the 2026-06-10 restore-filter drift took (`mirror-create-restore`: catalog-Go restore ↔ dbaas-Python `mirror_cleanup`) — a leaf build, not a standalone wire row.
+
+In both cases: `### Anchors` feed the fingerprint check, `### Smoke acceptance criteria` feed the acceptance walk, and `### Behavior ownership` + `### DO-NOT` feed the [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md) category-7 check.
+
+- **Contract present** → load it per its `Seam-kind` as above; everything else in this skill applies unchanged.
+- **Contract absent** but the target is a detected seam (`dag-row` wire item, OR a leaf whose `## Files to Modify/Create` span ≥ 2 modules or ≥ 2 languages — `/to-e2e` seam detection) → **refuse**. A seam without a contract is exactly the ungrounded free-hand path category 7 exists to close. Tell the user to run `/to-implementation --wire` to ground it first. Don't build the seam from the DAG row / leaf doc alone.
 
 ### Read context
 `implementation.md`, sibling `design.md`, parent chain of `design.md` up to root, `CONTEXT.md`, `IMPLEMENTATION-DAG.md`, `CODEBASE-SURVEY.md`.
@@ -77,6 +89,8 @@ Use `/tdd`'s red-green-refactor (see `../tdd/SKILL.md`). Treat each `## Acceptan
 **Forbidden**: modifying tests to pass, adding skip-flags, "I'll come back to this." 
 **Required**: invoke `/diagnose` (reproduce → minimise → hypothesise → instrument → fix). Diagnose results go to the Execution Log.
 
+**Wire / e2e smoke failures — symptom-vs-seam pre-check first (v8)**: before editing any product code to make a failing wire/e2e smoke pass, run [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md) category-7's symptom-vs-seam check — confirm the smoke's orchestration order matches the wire contract's `### Orchestration order`. A mis-ordered harness is a **test bug**: fix the script, not the product. Only after the order is confirmed correct do you `/diagnose` the product code — and any candidate fix is checked against the contract's `### DO-NOT` list (category 7a ownership, 7b reverted-revival) before it lands.
+
 ### When commands fail
 Build/Test/Run commands tagged `(assumption)` / `(needs human confirm)` may fail. Tag the actual result in Execution Log (`promote to (verified)`, `failed with: ...`, `still-unverified`). Don't paper over a wrong `(assumption)`.
 
@@ -119,6 +133,7 @@ After the walk: if there are **zero `[!]`** AND every `[ ]` carries an explicit 
 | 4. Architectural (shallow / tightly coupled) | `/improve-codebase-architecture` |
 | 5. Test infeasible | mark `[ ]`; if ≥ 2 → leaf becomes `partial` |
 | 6. Build context (missing block / wrong repo / wrong branch / env contradiction) | refuse pre-flight; user fixes `IMPLEMENTATION-DAG.md` or checks out the right repo/branch |
+| 7. Documented-decision (wire/smoke: ownership drift / reverted-approach revival) | STOP; fix at documented seam, or `/pivot-design` if the seam itself is wrong |
 
 **Never push through.** Honest STOP < fake green.
 

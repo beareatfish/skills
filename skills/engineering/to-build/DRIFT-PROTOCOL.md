@@ -65,6 +65,21 @@ The `## Build context` block in `IMPLEMENTATION-DAG.md` is missing, has blank fi
 
 **Why STOP, not auto-fix**: silently `git checkout`-ing or cloning could lose uncommitted work, run code against the wrong dependencies, or push to the wrong remote. Build-context drift is a *which universe are we in* question — the agent never decides this on its own.
 
+### 7. Documented-decision drift (wire / e2e-smoke)
+
+Fires when executing a **wire item** or debugging an **e2e / wire smoke** failure — the activities that have no per-leaf fingerprint to catch improvisation, so without this category they are pure free-hand. The **wire contract** (`docs/design/WIRE-CONTRACTS.md`, produced by `/to-implementation` wire mode) is the grounding input: its `### Behavior ownership` table and `### DO-NOT` list are the mechanical drift inputs, the way `file:line @ symbol` anchors are for a leaf. No contract for the wire item under work → that's a missing-grounding STOP (recommend `/to-implementation --wire` first), not a license to improvise.
+
+| Sub-case | Found | Action |
+|---|---|---|
+| **7a. Ownership drift** | the edit adds a SECOND owner for a behavior the contract assigns to one module/seam (or the edit lands in a module other than the documented owner) | STOP. Fix at the **documented seam**, not at the point of pain. If the documented seam itself is wrong → escalate to `/pivot-design` — that's a design reversal, not a local fix. |
+| **7b. Reverted-approach revival** | the edit re-introduces an approach a cited ADR records as tried-and-reverted / superseded — matches a `### DO-NOT [auto: reverted-ADR]` entry, OR a fresh grep of cited ADRs hits `reverted` / `superseded` / `rolled back` / `回退` near the approach | STOP. The ADR is authoritative; a reverted dead-end stays reverted. Surface the ADR + its revert rationale; do not re-litigate it inline. |
+
+**Symptom-vs-seam pre-check (mandatory before editing product code to make a failing smoke pass)**: confirm the smoke's orchestration order matches the contract's `### Orchestration order`. A smoke that runs steps out of documented order is a **harness bug** — fix the script; do NOT edit product code to compensate for a mis-ordered test.
+
+> **Worked example — 2026-06-10 restore-filter drift.** A cleanup-before-restore e2e script (reversed vs the documented `mirror-create restore → catalog init` order) made "restore needs a per-cluster classid filter" look true. An agent added `isPerClusterObjectKey` in the Go restore loop — which (i) put per-cluster cleanup in catalog-Go when the design assigns it to dbaas-Python `mirror_cleanup` post-restore (**7a**), and (ii) revived the `bundle-filter` approach ADR-0017 D1 records as reverted after a tombstone panic (**7b**). All three checks would have caught it: symptom-vs-seam (the script was reversed), 7a (wrong owner module), 7b (reverted approach). The real fix was the script order, not product code.
+
+**Why STOP**: live debug output (a `RESTORE_DEBUG` print, a red assertion) is always more salient in the moment than a static ADR. Without 7a/7b the agent fixes where it's standing instead of where the design put the seam — fix-at-point-of-pain beats fix-at-documented-seam — and a reverted dead-end gets walked a second time. See memory `feedback_no_reverted_artifacts`.
+
 ## Forbidden moves
 
 - Silently update an anchor without recording in Execution Log
@@ -75,5 +90,6 @@ The `## Build context` block in `IMPLEMENTATION-DAG.md` is missing, has blank fi
 - Pretend `(needs human confirm)` commands worked when they weren't actually run
 - Auto-`git checkout` / `git clone` / `cd` to make a build-context mismatch go away (category 6) — always surface and stop instead
 - Backfill the `## Build context` block in `IMPLEMENTATION-DAG.md` from guesses or `git remote -v` output without the user confirming each field — missing block means STOP, not auto-populate
+- Edit product code to make a failing wire/e2e smoke pass without first running the category-7 symptom-vs-seam pre-check — a mis-ordered harness is a test bug, and fixing it at the product-code point-of-pain re-implements behavior the design owns elsewhere (category 7a) or revives a reverted approach (category 7b)
 
 Each of these is a future-debt landmine. Honesty + STOP is always cheaper than discovery later.
