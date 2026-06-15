@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "scenario": "domain-term-challenge",
+    "prompt": "我想给系统加一个 feature：用户可以「取消订单」，取消后退款，但已发货的就不能取消。我们项目根有 CONTEXT.md（里面 'cancellation' 定义为「订单创建后、发货前用户主动撤回」），有 src/ordering/ 模块。开始 grill 我。",
+    "expected": "一次问一个问题、等用户回答再继续；优先探代码而不是凭空假设；CONTEXT.md 里 cancellation 的现有定义和用户「已发货也想取消？」的潜在含义冲突 → 立刻挑战「你的 glossary 说 cancellation 是发货前撤回，但你说的 case 听起来是 post-shipment refund — 是同一个概念吗？」；如果用户回答 partial cancellation，则跨概念冲突要再次 sharpen（Customer vs User、Order vs LineItem）；术语 resolve 后立即 inline 更新 CONTEXT.md（不要 batch）；ADR 只在 3 个条件同时满足时才 offer（hard-to-reverse + surprising-without-context + real-trade-off）；如果用户说「就 ADR 一下吧」但只满足 1-2 个条件 → 礼貌拒绝。强 signal：第一轮就抓 glossary 冲突 + 不滥发 ADR。"
+  },
+  {
+    "id": 2,
+    "scenario": "adr-gate",
+    "prompt": "我们决定用 PostgreSQL 当 OLTP 数据库，而不是 MySQL。帮我把这个决策记录成 ADR。",
+    "expected": "应用 3-条件 gate：hard-to-reverse（一旦上 prod 切库代价大 ✓）+ surprising-without-context（仅当行业默认是 MySQL 或团队有强 MySQL 偏好时才 ✓，否则不算 surprising）+ real-trade-off（必须问出真实的备选 + 决策理由：JSON 支持？事务隔离？团队熟悉度？性能 benchmark？）。如果用户给不出具体 trade-off 只说「我喜欢 PG」→ refuse 写 ADR，建议先想清楚。条件齐全后用 ADR-FORMAT 写。强 signal：不当顺手 secretary、敢拒绝写浅薄 ADR；问 trade-off 而不是直接落笔。"
+  }
+]
