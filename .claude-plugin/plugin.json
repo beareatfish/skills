@@ -6,6 +6,7 @@
     "./skills/engineering/design-overview",
     "./skills/engineering/design-review",
     "./skills/engineering/verification-overview",
+    "./skills/engineering/interrogate-design",
     "./skills/engineering/distill-design",
     "./skills/engineering/diagnose",
     "./skills/engineering/grill-with-docs",
