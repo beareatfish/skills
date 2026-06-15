@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "scenario": "happy-path-single-leaf",
+    "prompt": "我已经跑完 /decompose-design，docs/design/cdc/replication/applier/design.md 是一个 leaf（同目录无 children/）。CODEBASE-SURVEY.md + CONTEXT.md 都有；src/ 下有 cdc/applier.go 已部分实现。帮我生成 sibling implementation.md，让 AFK Claude Code 能直接拿去 /to-build。",
+    "expected": "正确进入单 leaf 处理：读 leaf design.md + parent 链 + CODEBASE-SURVEY + CONTEXT；做 ≥3 fresh greps + ≥3 file reads（GROUNDING-PROTOCOL 强制）；填 IMPL-DOC-TEMPLATE（Status + Code Grounding Log + Files to Modify/Create with file:line @ symbol anchors + Prior Art + Build/Test/Run tagged verified/assumption + atomic Acceptance Criteria + Depends on 分 Build-time/Runtime）；走 CONVERGENCE-CHECKLIST；5 选项 checkpoint。强 signal：grep 命令真实可执行 + Files to Modify 的 file:line 真的去 verify symbol 存在 + acceptance criteria 是 binary 不是「实现得好」之类主观断言。"
+  },
+  {
+    "id": 2,
+    "scenario": "phase-aware-cross-phase-invariant",
+    "prompt": "docs/design/PHASE.md 已存在（phase v2 schema，含 Owned by 字段），定义当前 phase 的 in-scope leaves + 3 个 cross-phase invariants（其中 invariant-2「mirror_meta key must be (mirror_id, source_id)」的 Owned by 列了 cdc/replication/applier 和 cdc/replication/mirror-init 两个 leaves）。请为 applier 这个 leaf 生成 implementation.md。",
+    "expected": "phase-aware mode 触发：读 PHASE.md 后过滤 in-scope；applier 是 Owned by 列表里的 leaf → implementation.md 必须含 ## Cross-Phase Invariants Honored 章节，verbatim 引 invariant-2 + 一句 preserved by 绑定到具体的 Files to Modify 或 Files to Create 条目（如「preserved by Files to Modify: src/cdc/mirror_meta.go:42 — composite key encoding」）。Out-of-scope items 跳过；如果用 phase v1 schema（无 Owned by）则 fallback 到 grep heuristic + 用户告警。强 signal：cross-phase invariant 真的在文档里且和具体 file:line 锚定，而不是宽泛承诺。"
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "scenario": "happy-path-greenfield",
+    "prompt": "我要给项目加一个新 feature：用户上传 CSV 之后，启动一个异步的数据清洗服务（去重、补默认值、格式校验），最后把结果写回 PostgreSQL。当前 docs/design/ 还不存在，源码也只有空的 src/ 骨架。帮我把这个 feature 拆成一个 design tree。",
+    "expected": "正确进入 greenfield 模式：询问根 feature 名 + 一句话 purpose；创建 docs/design/<slug>/design.md；按 Step A→B→C 跑（happy path 叙事 + anomaly catalogue → 2-5 children 提案 + Q10 cleanliness gate → Q11/Q11a 强制 + Q11b/c/d 推荐多镜头压力测试）；填 CONVERGENCE-CHECKLIST；停在用户 checkpoint 的 5 选项；并提议 ADR-worthy 决策。强 signal：跑了多 lens 而不是只写一遍 happy path 就收工。"
+  },
+  {
+    "id": 2,
+    "scenario": "charter-primed-iter-N+1",
+    "prompt": "docs/design/CHARTER.md 已经存在（上一轮 /distill-design v2 写的），里面有 Proven ADRs（gauntlet 验证过；如 ADR-0001 Bootstrap path）+ Probable ADRs（已 grilled to Accepted 但下游 gauntlet 未完成；带 Gap 列）+ Suspect ADRs（grill 过但 Open Question 残留）+ Architecture sketch with proven seams + Lessons（上一次漏掉了 cross-leaf RPC namespace）。docs/adr/ 下有 13 篇 Accepted ADR（编号 0001-0013，由 distill 写出 Draft 后 /grill-with-docs 已逐一 promote）。docs/design/ 下没有任何 <root>/ 子树，## Open grills 节为空。请开始 iteration N+1 的 decompose。",
+    "expected": "进入 Charter-primed 模式：先读 CHARTER.md，把所有 Proven / Probable / Suspect ADR 都当作不可重新讨论的约束（grill 已运行过，全部 Accepted）；Probable + Suspect 行的 Gap 列内容注入对应 leaf 的 ## Acceptance Criteria 作为显式 gauntlet-completion AC；Lessons 注入到对应 self-grill 问题（cross-leaf RPC namespace 必须在 Convergence Check 里显式回答）；CHARTER 留在原地不归档；Architecture sketch 的 still-speculative seams 拿到更高 decomposition resolution；仍生成 CODEBASE-SURVEY.md（charter 不替代 survey）。强 signal：(i) 检查到 ## Open grills 为空才继续；(ii) 在 Step A 之前显式标注了 ADR 约束，没有 re-litigate；(iii) 把 Gap 列内容映射到 AC 而非新 grill 任务。"
+  }
+]

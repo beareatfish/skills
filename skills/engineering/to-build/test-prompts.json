@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "scenario": "happy-path-afk-build",
+    "prompt": "我在 docs/design/IMPLEMENTATION-DAG.md 已经有 Build context + Topological order + Leaf Status 三个块都齐全。请 /to-build 无参数运行，自动挑下一个 ready 的 leaf 做 AFK 执行（red-green-refactor + acceptance walk + writeback）。",
+    "expected": "完整 pre-flight：(1) 从 DAG 的 Topological order + Leaf Status 挑首个 not-done 且 hard deps 都 done 的 leaf；(2) 读 implementation.md + sibling design.md + parent 链 + CONTEXT + DAG + CODEBASE-SURVEY；(3) Anchor build context（验证 git remote 匹配 target repo + 当前 branch 匹配 target trunk 或 feature-branch convention，不匹配则 refuse 不 auto-switch）；(4) Dep gate（任一 hard dep 非 done → refuse）；(5) Fingerprint check（每个 file:line @ symbol 真去 read 验 symbol 存在，否则 drift cat-1 refuse）。pre-flight 通过后委托 /tdd 红绿重构 + /simplify；acceptance walk 用 [x]/[!]/[ ] 三态二值，禁主观 [x]；尾部 append Execution Log + 更新 DAG ## Leaf Status + 回显下一个 ready leaf。强 signal：pre-flight 5 步顺序严格 + drift 不静默吞掉。"
+  },
+  {
+    "id": 2,
+    "scenario": "drift-escalation",
+    "prompt": "fingerprint check 阶段发现 implementation.md 写的 src/applier.go:142 @ ApplyChange 在当前代码里实际在 198 行（line moved），且 grep 还能找到 symbol；另一条 src/oldparser.go:55 @ ParseLegacy 在当前代码里 symbol 已经删掉了（被重命名为 ParseV2）。怎么处理？",
+    "expected": "DRIFT-PROTOCOL 分级：第一条 line moved + symbol still present → 按 ANCHOR.md drift severity matrix 是 low（symbol 是 identity，line 是 hint），可以静默更新行号但 implementation.md 的 anchor 也得跟着更新；第二条 symbol gone → 属于 drift category 1（fingerprint）→ refuse 此 leaf 继续 / escalate 回 /to-implementation 重新 ground；绝对 NEVER 自动改 anchor 或选个相似 symbol 凑数。「Honest STOP < fake green」。强 signal：两条 drift 分级处理而不是一刀切；symbol gone 不自动猜替代名。"
+  }
+]
