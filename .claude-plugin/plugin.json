@@ -4,6 +4,7 @@
     "./skills/engineering/condense-adr",
     "./skills/engineering/decompose-design",
     "./skills/engineering/design-overview",
+    "./skills/engineering/design-sketch",
     "./skills/engineering/design-review",
     "./skills/engineering/verification-overview",
     "./skills/engineering/interrogate-design",
