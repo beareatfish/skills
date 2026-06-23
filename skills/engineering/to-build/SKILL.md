@@ -1,6 +1,6 @@
 ---
 name: to-build
-description: Execute one `implementation.md` leaf in an AFK-disciplined way — verify dependency gates and `@ symbol` fingerprints, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnose`, walk acceptance criteria as a binary checklist, escalate (never silently "make it work") on grounding drift per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md), and write back an Execution Log + update `IMPLEMENTATION-DAG.md`. Use when user wants AFK execution of a leaf produced by `/to-implementation`, mentions "AFK build", "execute leaf", or wraps in `/loop /to-build` for unattended DAG completion.
+description: Execute one `implementation.md` leaf in an AFK-disciplined way — verify dependency gates and `@ symbol` fingerprints, delegate red-green-refactor to `/tdd`, polish via `/simplify`, route failures through `/diagnosing-bugs`, walk acceptance criteria as a binary checklist, escalate (never silently "make it work") on grounding drift per [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md), and write back an Execution Log + update `IMPLEMENTATION-DAG.md`. Use when user wants AFK execution of a leaf produced by `/to-implementation`, mentions "AFK build", "execute leaf", or wraps in `/loop /to-build` for unattended DAG completion.
 spec-version: 8
 spec-history:
   v1: 'initial release; pipeline-shared/ refactor (anchor format + spec-version frontmatter conventions)'
@@ -17,7 +17,7 @@ Shared protocols: [../pipeline-shared/ANCHOR.md](../pipeline-shared/ANCHOR.md) (
 
 # To Build
 
-Execute one `implementation.md` leaf with AFK discipline. **Most work is delegated** — this skill is a thin supervisor around `/tdd`, `/simplify`, `/diagnose`, `/grill-with-docs`, `/handoff`. Its unique value is: dep gating, fingerprint verification, drift escalation, acceptance walk, status writeback.
+Execute one `implementation.md` leaf with AFK discipline. **Most work is delegated** — this skill is a thin supervisor around `/tdd`, `/simplify`, `/diagnosing-bugs`, `/grill-with-docs`, `/handoff`. Its unique value is: dep gating, fingerprint verification, drift escalation, acceptance walk, status writeback.
 
 **One invocation = one leaf.** For tree-wide AFK, wrap with `/loop /to-build`.
 
@@ -87,9 +87,9 @@ Use `/tdd`'s red-green-refactor (see `../tdd/SKILL.md`). Treat each `## Acceptan
 
 ### When tests fail
 **Forbidden**: modifying tests to pass, adding skip-flags, "I'll come back to this." 
-**Required**: invoke `/diagnose` (reproduce → minimise → hypothesise → instrument → fix). Diagnose results go to the Execution Log.
+**Required**: invoke `/diagnosing-bugs` (reproduce → minimise → hypothesise → instrument → fix). Diagnose results go to the Execution Log.
 
-**Wire / e2e smoke failures — symptom-vs-seam pre-check first (v8)**: before editing any product code to make a failing wire/e2e smoke pass, run [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md) category-7's symptom-vs-seam check — confirm the smoke's orchestration order matches the wire contract's `### Orchestration order`. A mis-ordered harness is a **test bug**: fix the script, not the product. Only after the order is confirmed correct do you `/diagnose` the product code — and any candidate fix is checked against the contract's `### DO-NOT` list (category 7a ownership, 7b reverted-revival) before it lands.
+**Wire / e2e smoke failures — symptom-vs-seam pre-check first (v8)**: before editing any product code to make a failing wire/e2e smoke pass, run [DRIFT-PROTOCOL.md](./DRIFT-PROTOCOL.md) category-7's symptom-vs-seam check — confirm the smoke's orchestration order matches the wire contract's `### Orchestration order`. A mis-ordered harness is a **test bug**: fix the script, not the product. Only after the order is confirmed correct do you `/diagnosing-bugs` the product code — and any candidate fix is checked against the contract's `### DO-NOT` list (category 7a ownership, 7b reverted-revival) before it lands.
 
 ### When commands fail
 Build/Test/Run commands tagged `(assumption)` / `(needs human confirm)` may fail. Tag the actual result in Execution Log (`promote to (verified)`, `failed with: ...`, `still-unverified`). Don't paper over a wrong `(assumption)`.
