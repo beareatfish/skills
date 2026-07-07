@@ -21,6 +21,7 @@
     "./skills/engineering/to-build",
     "./skills/engineering/to-e2e",
     "./skills/engineering/verification-overview",
+    "./skills/engineering/falsify-change",
     "./skills/engineering/interrogate-design",
     "./skills/engineering/design-sketch",
     "./skills/engineering/pivot-design",
