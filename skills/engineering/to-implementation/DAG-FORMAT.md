@@ -22,7 +22,7 @@ Produced by `to-implementation` Step 6 when all leaves are converged. Lives at `
 
 ## Topological order
 
-(Blocker-first. `/to-issues` should publish in this order so each `Blocked by` references a real issue.)
+(Blocker-first. `/to-tickets` should publish in this order so each `Blocked by` references a real issue.)
 
 1. subscriber-registry
 2. table-subscription

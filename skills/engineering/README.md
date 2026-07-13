@@ -12,8 +12,10 @@ Reachable only when you type them (`disable-model-invocation: true`).
 - **[triage](./triage/SKILL.md)** — Triage issues through a state machine of triage roles.
 - **[improve-codebase-architecture](./improve-codebase-architecture/SKILL.md)** — Find deepening opportunities in a codebase, informed by the domain language in `CONTEXT.md` and the decisions in `docs/adr/`.
 - **[setup-matt-pocock-skills](./setup-matt-pocock-skills/SKILL.md)** — Scaffold the per-repo config (issue tracker, triage label vocabulary, domain doc layout) that the other engineering skills consume.
-- **[to-issues](./to-issues/SKILL.md)** — Break any plan, spec, or PRD into independently-grabbable GitHub issues using vertical slices.
-- **[to-prd](./to-prd/SKILL.md)** — Turn the current conversation context into a PRD and submit it as a GitHub issue.
+- **[to-spec](./to-spec/SKILL.md)** — Turn the current conversation into a spec and publish it to the issue tracker.
+- **[to-tickets](./to-tickets/SKILL.md)** — Break any plan, spec, or conversation into a set of tracer-bullet tickets, each declaring its blocking edges — text in a local file, or native blocking links on a real tracker.
+- **[wayfinder](./wayfinder/SKILL.md)** — Plan a huge chunk of work — more than one agent session can hold — as a shared map of investigation tickets on the issue tracker, resolved one at a time until the way to the destination is clear.
+- **[implement](./implement/SKILL.md)** — Build the work described by a spec or set of tickets, driving `/tdd` at pre-agreed seams and closing out with `/code-review` before committing.
 - **[prototype](./prototype/SKILL.md)** — Build a throwaway prototype to flush out a design — either a runnable terminal app for state/business-logic questions, or several radically different UI variations toggleable from one route.
 
 ## Model-invoked
@@ -21,13 +23,15 @@ Reachable only when you type them (`disable-model-invocation: true`).
 Model- or user-reachable (rich trigger phrasing so the model can reach for them).
 
 - **[diagnosing-bugs](./diagnosing-bugs/SKILL.md)** — Disciplined diagnosis loop for hard bugs and performance regressions: reproduce → minimise → hypothesise → instrument → fix → regression-test.
+- **[research](./research/SKILL.md)** — Investigate a question against high-trust primary sources and capture the findings as a cited Markdown file in the repo, run as a background agent.
 - **[tdd](./tdd/SKILL.md)** — Test-driven development with a red-green-refactor loop. Builds features or fixes bugs one vertical slice at a time.
 - **[domain-modeling](./domain-modeling/SKILL.md)** — Actively build and sharpen a project's domain model — challenge terms, stress-test with scenarios, update `CONTEXT.md` and ADRs inline.
 - **[codebase-design](./codebase-design/SKILL.md)** — Shared discipline and vocabulary for designing deep modules: small interfaces, clean seams, testable through the interface.
+- **[code-review](./code-review/SKILL.md)** — Two-axis review of the diff since a fixed point: **Standards** (does it follow the repo's coding standards, plus a Fowler smell baseline?) and **Spec** (does it faithfully implement the originating issue/PRD?), run as parallel sub-agents.
 - **[grill-with-docs](./grill-with-docs/SKILL.md)** — Grilling session that challenges your plan against the existing domain model, sharpens terminology, and updates `CONTEXT.md` and ADRs inline.
 - **[decompose-design](./decompose-design/SKILL.md)** — Recursively decompose a feature into a hierarchical, ready-for-work design-doc tree with per-level user checkpoints. Feeds `/to-implementation`.
 - **[phase](./phase/SKILL.md)** — User-driven phase scoping: partitions the design tree's Q11/Q11a-d items (anomalies, lifecycle, observability, concurrency) into in-scope (current phase) vs deferred (later phases). Outputs `docs/design/PHASE.md`. Sits between `/decompose-design` and `/grill-with-docs`. Re-run between phases (previous PHASE.md auto-archived). User-heavy (9:1) — LLM proposes, user decides.
-- **[to-implementation](./to-implementation/SKILL.md)** — Take leaf `design.md` files and produce code-grounded `implementation.md` siblings (file anchors, prior art, tagged commands, atomic acceptance criteria). Ready for AFK Claude Code or `/to-issues`.
+- **[to-implementation](./to-implementation/SKILL.md)** — Take leaf `design.md` files and produce code-grounded `implementation.md` siblings (file anchors, prior art, tagged commands, atomic acceptance criteria). Ready for AFK Claude Code or `/to-tickets`.
 - **[design-review](./design-review/SKILL.md)** — Mandatory pre-build gate after `/to-implementation`: compresses the tree into ≤ 200-line `REVIEW.md` with mechanical drift signals (boundary leaks, unresolved foundational decisions, DAG mismatches, spec skew). Read-only.
 - **[design-overview](./design-overview/SKILL.md)** — Narrative architecture description: ≤ 300-line `OVERVIEW.md` with purpose + module-collaboration mermaid + 3-5 key choices with why-and-consequence + non-goals + open questions. For humans to judge design reasonableness; companion to `/design-review`. Read-only, stage-agnostic.
 - **[to-build](./to-build/SKILL.md)** — AFK-execute one `implementation.md` leaf with strict supervision: dep gate, fingerprint check, delegate to `/tdd` + `/simplify` + `/diagnosing-bugs`, escalate on grounding drift, write back Execution Log + DAG status.

@@ -126,7 +126,7 @@ go test ./plugins/catalog/replication/... -run TestFanoutWorker   # (assumption)
 
 ### Runtime pairings
 
-(Not build deps. System-level couplings that don't block compilation. Listed for orchestration/observability; **not** edges in the DAG and **not** considered by `/to-issues` ordering.)
+(Not build deps. System-level couplings that don't block compilation. Listed for orchestration/observability; **not** edges in the DAG and **not** considered by `/to-tickets` ordering.)
 
 - `pull-rpc-handler` — consumer of the outgoing buffer this leaf writes; coordinated at runtime via the shared chunk schema, not via a build-time symbol dependency.
 

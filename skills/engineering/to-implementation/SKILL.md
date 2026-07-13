@@ -1,6 +1,6 @@
 ---
 name: to-implementation
-description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-issues`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
+description: Take a `/decompose-design` output (or any leaf `design.md`) and produce a sibling `implementation.md` per leaf — code-grounded file anchors, prior art with `file:line`, tagged build/test/run commands, binary acceptance criteria, and inter-leaf dependency order — so an AFK Claude Code agent can pick up a leaf and start implementing without re-doing codebase archaeology. Use when user wants to prepare design-tree leaves for implementation, hand a design off to Claude Code or `/to-tickets`, mentions "implementation docs", "ready for Claude Code", "ground the design", or invokes `/to-implementation`.
 spec-version: 12
 spec-history:
   v1: initial release
@@ -119,7 +119,7 @@ When the work-item queue is empty, write `docs/design/IMPLEMENTATION-DAG.md` per
 
 Edges come **only** from each leaf's `### Build-time dependencies` subsection — `### Runtime pairings` are NOT edges. No inference beyond what `implementation.md` states. Cycles must be surfaced explicitly, never silently broken; a cycle in build-time deps after the split is almost always a design problem (or a mis-classified runtime pairing leaking into the build subsection) — escalate via `/decompose-design`.
 
-After writing, echo the topological order inline so the user sees it without opening the file. The user invokes `/to-issues` or hands `implementation.md` files directly to AFK Claude Code (or `/to-build`). This skill does NOT auto-invoke downstream skills.
+After writing, echo the topological order inline so the user sees it without opening the file. The user invokes `/to-tickets` or hands `implementation.md` files directly to AFK Claude Code (or `/to-build`). This skill does NOT auto-invoke downstream skills.
 
 ## Selective triggers
 
