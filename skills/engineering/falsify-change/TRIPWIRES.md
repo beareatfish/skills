@@ -11,6 +11,9 @@ The machinery behind **F4** (falsify → grow the green wall). Each tripwire typ
 | **Mutation testing** | "the test is hollow" | `go-mutesting`, `gremlins` | `Stryker` | `mutmut`, `cosmic-ray` | `cargo-mutants` |
 | **Coverage-on-diff** (omission aid) | "untested new branch" | `go test -coverprofile` ∩ diff lines | `nyc` + diff | `coverage.py` + `diff-cover` | `cargo-llvm-cov` |
 | **Load-bearing-fact guard** | "silent assumption breaks later" | a unit test + a runtime `if … { return fmt.Errorf(…) }` | assert + `invariant()` | `assert` | `debug_assert!` / `assert!` |
+| **Reachability / consumer-graph probe** | "blast-radius guessed from local reading" | `grep -rn <symbol>` across all consumers (incl. other repos/langs); LSP find-references; a call-graph | same | same | same |
+
+**Reachability is a tripwire, not a reading.** A severity / blast-radius claim ("gates X", "touches the delete path", "reached by a distant module") is a *coupling* assertion — falsifiable by querying who actually reads/calls the symbol. **Run the query before tagging the item `[machine-verdict]`;** a symbol with zero readers has zero blast-radius no matter how central it looks. Grep the generated getters and every consumer surface (a Go field read from C++/proto is read across the language boundary — grep there too). A dry-run over-graded a `hasInvalFile` seam to `[machine-verdict]` ("gates archive/recovery") that read the diff's neighbours but never grepped `GetHasInvalFile`'s callers — there were none; archive branched on a different field.
 
 When no off-the-shelf mutation tool fits, mutate by hand: apply 3-5 targeted edits to the changed logic (flip a comparison, drop a constant, change an off-by-one, remove a guard), run the suite, record kill/survive. Even 5 hand mutations expose most hollow spots.
 
@@ -64,6 +67,15 @@ A real run of this skill. The change shards a transaction archive record so a hu
   - *Mutation* (3 killed / 2 survived): drop-framing, shard-0-loses-header, interior-gets-header **KILLED**; `>`→`>=` and drop-redundant-guard **survived → investigated → equivalent mutants**, not hollow.
   - *Repro-on-parent*: `AppendMutations` over a 200k-path DROP — assert every emitted Put ≤ 64 KB. Red on `f3fe7541^` (one aggregated Put), green on the fix.
   - *Load-bearing-fact guard*: a test pinning "one maxed `CatobjPath` ≪ budget" + a proposed runtime assertion in the Put loop.
+- **Bar-coverage ledger** (F5 walk-the-bar → F6): the four bar clauses, each mapped —
+  | bar clause | verdict |
+  |---|---|
+  | every emitted Put ≤ 64 KB | **discharged** by repro-on-parent (red on `^`, green on fix) |
+  | per-transaction total ≤ `MaxBytesPerTransaction` | **discharged** by *verified fact* — planner `batch.canAppend` bound, confirmed in cross-read (not a new tripwire) |
+  | split/merge round-trip + order + header | **discharged** by fuzz (916k execs) |
+  | idempotent replay | **not-addressed** — tests silent, no verified fact → forced human decision (accept / add a replay test / defer) |
+
+  The ledger is what turns "tests are silent on replay" from a reading-time hunch into a **forced routing decision**: a green wall full of round-trip fuzz does not discharge the replay clause, and only the clause-by-clause walk makes that non-coverage impossible to pass over silently.
 - **Residual seam:** the fixed-size-`CatobjPath` assumption is conceptual — no coverage or mutation tool finds it; only the blind cross-read + the guard catch it. Named explicitly; latent risk the day someone adds a variable-length field. Tripwire green was calibrated (mutants seen to die; repro seen red on parent).
 
 The lesson the example teaches: the shipped suite was *green* yet *meaningless* about the one thing the commit fixed (it never reproduced the bug), and its `shard ≤ budget` assertion was a *wrong invariant passing only by data avoidance* — both invisible to reading, both surfaced by execution.
