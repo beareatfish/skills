@@ -34,6 +34,12 @@ The deliverable is not a report to read top-to-bottom. It is three things at onc
 
 The leading words are **seam**, **green wall**, and **falsify**. A candidate any lens fires on lands in the seam *by default* and leaves for the green wall only when an executed falsifier closes it — an argument that something is "provably safe / benign / can't happen" never promotes it. That single rule is the skill's spine; reasoning a fired hypothesis to green is the exact failure it exists to prevent.
 
+## One rule, nine claim types
+
+Most of the skill is a single rule wearing nine hats: **a claim reaches you only with the executed query that licenses it.** Correctness is licensed by a falsifier seen to go red, calibration by the red a green was seen to fail on, a consequence by execution at the sink, severity by a reachability query, a claim about *pre-existing* state by reading the parent revision, coverage by the bar ledger, durability by probing the keep-green gate, a relayed finding by re-deriving its load-bearing fact — and the routing itself by a final pass over the draft. The skill carries that as an index you look up rather than nine rules you memorise: find the claim you are about to write, run the query in its row, put it where the row says. Unlicensed claims are not softened or hedged — they **change register**, and the last column of every row says where.
+
+The reasons those rows exist — one entry per run where a rule was missing and something got through — live in `FAILURES.md`, deliberately out of the reading path. It is the skill's own green wall: read one entry when a rule looks arbitrary or when you catch yourself arguing around it, never end to end.
+
 ## Mechanism, consequence, and the sink
 
 Every pointer makes two claims at once: *this code computes X* — the **mechanism** — and *therefore you'd see Y* — the **consequence**. They are not the same claim and they do not share evidence. Reading the arithmetic can settle the mechanism outright and settles nothing about the consequence, because any gate between the computation and the **sink** — the first place a value becomes observable, a stored row, an RPC or SQL answer, a number a human reads — can void it on the very same input. So a consequence is earned only by running the falsifier at the sink or by writing out the guard chain to it; failing that, the mechanism keeps its verdict and the consequence drops to `[hypothesis]`.

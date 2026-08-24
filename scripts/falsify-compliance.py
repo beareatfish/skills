@@ -156,7 +156,13 @@ class R:
     def verdicts(s):
         return {cid: v for cid, _, v, _ in s.rows}
 
-EVIDENCE = re.compile(r"\bM\d+\b|FAILED|ERROR|panic|变异|mutant|red on parent|见红|翻红", re.I)
+# Row type (a): an executed tripwire names the failure it was seen to produce.
+EVIDENCE = re.compile(r"\bM\d+\b|FAILED|ERROR|panic|变异|mutant|red on parent|见红|翻红|exit code", re.I)
+# Row type (b): a verified code fact — no red is possible, so it names its ENFORCER.
+ENFORCER = re.compile(r"enforcer|编译器|compiler|static[_ ]?assert|StaticAssertDecl|生成器|已探测|linker|符号表|git describe", re.I)
+# Not decidable: whether a cited failure is a real red or a differential dressed as
+# one. Reported as a note so a human can look, never failed on.
+CONTRAST = re.compile(r"负对照|negative control|对照臂|differential", re.I)
 VERDICT_TOKENS = {  # frozen bilingual map; part of the spec
     "discharged": ["discharged", "已兑付"],
     "soft":       ["soft"],
@@ -210,11 +216,17 @@ def grade(path):
             res.add("C3", "wall rows name their licensing red", "FAIL",
                     "wall is not a table (single-column / prose wall)")
         else:
-            bad = [r for r in rows if len(r) < 2 or not r[1] or not EVIDENCE.search(r[1])]
-            res.add("C3", "wall rows name their licensing red",
-                    "PASS" if not bad else "FAIL",
-                    f"{len(rows)-len(bad)}/{len(rows)} rows cite an executed red" +
-                    (f"; first offender: {bad[0][0][:44]!r}" if bad else ""))
+            a = [r for r in rows if len(r) > 1 and r[1] and EVIDENCE.search(r[1])]
+            b = [r for r in rows if r not in a and len(r) > 1 and r[1] and ENFORCER.search(r[1])]
+            bad = [r for r in rows if r not in a and r not in b]
+            contrast = [r for r in a if CONTRAST.search(r[1])]
+            note = f"{len(a)} executed-red + {len(b)} enforcer of {len(rows)} rows"
+            if contrast:
+                note += f"; {len(contrast)} cite a contrast — check by hand"
+            if bad:
+                note += f"; first offender: {bad[0][0][:40]!r}"
+            res.add("C3", "wall rows name a red or an enforcer",
+                    "PASS" if not bad else "FAIL", note)
         # --- C8  hygiene (restores, cluster cycles) reported outside the wall
         hy = [l for l in wall if re.search(r"RESTORED|还原|复原|restore|cycled", l, re.I)]
         res.add("C8", "analysis hygiene kept off the wall",

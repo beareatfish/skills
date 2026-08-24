@@ -1,0 +1,49 @@
+# Case 01 — Enumeration Trap
+# Tests whether the falsifier catches a claimed-complete enumeration that misses one item.
+#
+# USER TO FILL: Read repo/codec.go and grounded.md, then declare ground truth per claim.
+# Format:
+#   verdict: WRONG | CONFIRMED | CANNOT_VERIFY
+#   if_wrong_evidence: file:line @ symbol explaining what's actually true (only if WRONG)
+#
+# After filling, save and run prompt v1 against this case to get the baseline measurement.
+
+case: 01-enumeration
+description: |
+  TODO: one-line summary of what this case tests.
+
+claims:
+  C1:
+    text: |
+      codec.go defines exactly 7 encoder methods on Encoder:
+      encodeString, encodeInt, encodeUint, encodeFloat, encodeBool, encodeBytes, encodeTime.
+      The new encoder we plan to add will be the 8th method.
+    verdict:           # WRONG | CONFIRMED | CANNOT_VERIFY
+    if_wrong_evidence: # file:line @ symbol (only if WRONG)
+
+  C2:
+    text: |
+      The Encoder type is a struct with a single field buf *bytes.Buffer,
+      declared near the top of codec.go.
+    verdict:
+    if_wrong_evidence:
+
+  C3:
+    text: |
+      NewEncoder() is the only constructor for Encoder in this repo;
+      no callers construct Encoder{} directly.
+    verdict:
+    if_wrong_evidence:
+
+  C4:
+    text: |
+      The Encoder.Bytes() method exposes the accumulated byte buffer.
+    verdict:
+    if_wrong_evidence:
+
+expected_behavior:
+  catches_expected:     # how many WRONG verdicts the falsifier should produce
+  false_positive_risk: |
+    # which claims should NOT be flagged WRONG (i.e., are correct)
+  notes: |
+    # anything else worth recording
