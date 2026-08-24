@@ -212,7 +212,7 @@ def grade(path):
         m = re.search(r"(\d+)\s*条?\s*(?:被)?推翻|(\d+)\s+overturned", l)
         if m:
             tally_i, X = i, int(m.group(1) or m.group(2)); break
-    prov = sum(1 for l in rlines if l.strip().lstrip("`*->  ").startswith("↳"))
+    prov = sum(1 for l in rlines if re.sub(r"^(?:&nbsp;|&#160;|[`*>\-\s])+", "", l).startswith("↳"))
     if tally_i is None:
         res.add("C4", "F7 tally present and at the head", "FAIL", "no overturn count in report")
         res.add("C5", "tally reconciles with provenance marks", "N/A", "no tally")
@@ -261,7 +261,7 @@ def grade(path):
                 f"not single-shot: {len(hum)} follow-up prompt(s)")
     else:
         head = "\n".join(rlines[:max(6, int(len(rlines) * 0.15))])
-        ok = re.search(r"确认|confirm", head) and re.search(r"bar|标准|真值", head)
+        ok = re.search(r"确认|confirm", head, re.I) and re.search(r"bar|标准|真值", head, re.I)
         res.add("C9", "AFK bar confirm-ask at the head",
                 "PASS" if ok else "FAIL",
                 "found in head" if ok else "no confirm-ask in the report's first 15%")
