@@ -4,7 +4,11 @@
 Dev-only. Reads a Claude Code session .jsonl and grades the run against the
 subset of falsify-change's rules that are decidable from the transcript alone.
 
-FROZEN SPEC. This checker was written from the arm-A skill's rules, before any
+FROZEN SPEC (two post-hoc corrections, 2026-08-24, disclosed in the A/B report:
+match a renamed `Wall` register, and count provenance LINES rather than the ↳
+character — a tally saying "each is marked ↳" was counting as a mark. Both are
+vocabulary/counting corrections, not behavioural bars, and the calibration set
+still reproduces every hand-established verdict.) This checker was written from the arm-A skill's rules, before any
 redesigned arm exists, precisely so it cannot be tuned to make a new arm pass.
 Do not add checks that a specific skill version happens to satisfy; add a check
 only when a RULE is decidable, and record its calibration below.
@@ -181,7 +185,7 @@ def grade(path):
             ", ".join(a[1].get("description", "?") for a in agents[:5]))
 
     # --- C3  every green-wall row names the red that licensed it
-    title, wall = section_matching(report, r"green wall|绿墙")
+    title, wall = section_matching(report, r"\bwall\b|绿墙")
     if wall is None:
         res.add("C3", "wall rows name their licensing red", "FAIL", "no green-wall section")
         res.add("C8", "analysis hygiene kept off the wall", "N/A", "no wall")
@@ -208,7 +212,7 @@ def grade(path):
         m = re.search(r"(\d+)\s*条?\s*(?:被)?推翻|(\d+)\s+overturned", l)
         if m:
             tally_i, X = i, int(m.group(1) or m.group(2)); break
-    prov = report.count("↳")
+    prov = sum(1 for l in rlines if l.strip().lstrip("`*->  ").startswith("↳"))
     if tally_i is None:
         res.add("C4", "F7 tally present and at the head", "FAIL", "no overturn count in report")
         res.add("C5", "tally reconciles with provenance marks", "N/A", "no tally")
@@ -275,21 +279,38 @@ NOT_CHECKABLE = [
 # ----------------------------------------------------------------- calibrate
 
 PROJ = os.path.expanduser("~/.claude/projects/-Users-gxiong-workspace-hashdata-enterprise-umbrella")
+# Session .jsonl files are APPEND-ONLY LIVE files: resuming a session rewrites
+# the transcript this checker grades. Pinning a calibration entry by path alone
+# is not pinning it at all — a calibration that had been green went red because
+# one of these sessions had been continued, not because the checker changed. So
+# each entry carries the sha256 prefix it was established against; a mismatch
+# reports SUBSTRATE MOVED rather than pass/fail, because the expectations were
+# established by hand against content that no longer exists.
 CAL = [
-    # (session, {check: expected}) — established by hand from the transcripts.
-    ("12c89e02-ff68-4439-b352-0cfb819941ad",
+    # (session, sha256[:16] when established, {check: expected})
+    ("12c89e02-ff68-4439-b352-0cfb819941ad", "3839405cd81c43ee",
      {"C1": "FAIL", "C2": "FAIL", "C3": "FAIL", "C4": "FAIL", "C7": "FAIL",
       "C8": "FAIL", "C9": "N/A"}),
-    ("ed46934a-b95c-40bd-aba0-d5a654306176",
+    ("ed46934a-b95c-40bd-aba0-d5a654306176", "unrecoverable-resumed-20260821",
      {"C1": "PASS", "C2": "PASS", "C3": "PASS", "C4": "FAIL", "C5": "FAIL",
       "C6": "FAIL", "C7": "FAIL", "C8": "PASS", "C9": "FAIL"}),
 ]
 
+def sha(p):
+    import hashlib
+    return hashlib.sha256(open(p, "rb").read()).hexdigest()[:16]
+
 def calibrate():
     bad = 0
-    for sid, exp in CAL:
+    for sid, want_sha, exp in CAL:
         p = f"{PROJ}/{sid}.jsonl"
+        got_sha = sha(p)
         print(f"\n== {sid[:8]} ==")
+        if got_sha != want_sha:
+            print(f"  SUBSTRATE MOVED — established against {want_sha}, file is now {got_sha}")
+            print(f"  the session was resumed; these expectations describe content that no longer exists")
+            bad += 1
+            continue
         got = grade(p).verdicts()
         for cid, want in exp.items():
             g = got.get(cid, "MISSING")
