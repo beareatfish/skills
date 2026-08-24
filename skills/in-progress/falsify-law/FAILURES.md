@@ -140,3 +140,24 @@ trying the host build, without lifting the changed pure logic into a harness, an
 without looking for the devel container that was running the whole time. A
 missing header is a native-dependency signal, not a verdict. *Justifies:* R4's
 capability probe.
+
+**F23 — the red column filled with contrasts.** Three separate analyses of one
+target, across both arms of an A/B, filled 3 of 4, 3 of 4 and 1 of 2 red cells
+with differentials and negative controls: "the same probe returns 0 on the
+rollback arm", "db-wide VACUUM FULL still leaves -1", "base raises no such
+ERROR", "adding the mapping makes CREATE succeed". Each establishes that an
+observation is **specific**; none establishes that anything goes red when the
+code breaks. A fourth row was a parent-source read that said so itself ("read,
+not executed"). On a different target, where mutation was cheap, the same skill
+produced 5 of 5 killed mutants — so the substitution tracks how expensive
+mutation is on the target, not how careful the analyst is. F15 generalised.
+*Justifies:* L2 — only an observed failure licenses a wall row.
+
+**F24 — the reconciliation rule was too strict, and a run corrected it.**
+"X overturned ⇒ exactly X items carry a provenance line" is wrong for an
+overturn that killed a claim *before* it reached the draft: there is nothing in
+the draft to mark, so the rule would force either a hidden discrepancy or an
+invented marker. A run reported "14 queried, 6 overturned" above three `↳`
+marks and stated the split explicitly — handling it better than the rule did.
+*Justifies:* R6 — reconcile against overturns that reached the draft, and state
+the split.

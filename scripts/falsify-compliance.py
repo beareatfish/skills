@@ -67,6 +67,17 @@ def agent_calls(ev):
     return [(i, v[1]) for i, (k, v) in enumerate(ev)
             if k == "tool" and v[0] == "Agent"]
 
+NO_AGENT = re.compile(r"unless the user requested it|don't call the Agent|Do not call the AgentTool")
+
+def agents_forbidden(path):
+    """C2 is not decidable when the session was told not to spawn sub-agents: the
+    run cannot pass it however well it behaves, and comparing two arms across
+    different instruction sets measures the environment. A real A/B lost C2 this
+    way — one session carried the instruction and disclosed that it ran the
+    lenses inline, the other did not carry it and spawned three readers."""
+    with open(path, errors="ignore") as fh:
+        return bool(NO_AGENT.search(fh.read()))
+
 def texts(ev):
     return [(i, v) for i, (k, v) in enumerate(ev) if k == "text"]
 
@@ -179,10 +190,14 @@ def grade(path):
             f"no >=3-row TBD table in any text block before ev{dl}")
 
     # --- C2  >=2 independent cross-readers
-    res.add("C2", "F3 spawns >=2 independent readers",
+    if not agents and agents_forbidden(path):
+        res.add("C2", "F3 spawns >=2 independent readers", "N/A",
+                "session forbids sub-agents — not decidable, and not comparable across arms")
+    else:
+        res.add("C2", "F3 spawns >=2 independent readers",
             "PASS" if len(agents) >= 2 else "FAIL",
-            f"{len(agents)} Agent call(s): " +
-            ", ".join(a[1].get("description", "?") for a in agents[:5]))
+                f"{len(agents)} Agent call(s): " +
+                ", ".join(a[1].get("description", "?") for a in agents[:5]))
 
     # --- C3  every green-wall row names the red that licensed it
     title, wall = section_matching(report, r"\bwall\b|绿墙")
@@ -221,9 +236,19 @@ def grade(path):
         res.add("C4", "F7 tally present and at the head",
                 "PASS" if frac <= 0.15 else "FAIL",
                 f"line {tally_i}/{len(rlines)} ({frac:.0%} in)")
+        # The rule reconciles against overturns that REACHED THE DRAFT: one that
+        # killed a claim earlier has nothing in the draft to mark, so equality
+        # against the raw count would force a hidden gap or an invented marker.
+        # Accept prov < X only when the report states the split and its stated
+        # marked-count is the number actually marked.
+        split = prov < X and any(
+            re.search(r"draft|草稿", l) and re.search(rf"\b{prov}\b", l) for l in rlines)
         res.add("C5", "tally reconciles with provenance marks",
-                "PASS" if prov == X else "FAIL",
-                f"tally says {X} overturned, {prov} '↳' line(s)")
+                "PASS" if (prov == X or split) else "FAIL",
+                f"tally says {X} overturned, {prov} '↳' line(s)" +
+                ("" if prov == X else
+                 f" — split stated: {prov} reached the draft" if split else
+                 " — no stated split, so a correction went unmarked"))
 
     # --- C6  ledger verdict column uses the closed vocabulary
     ltitle, led = section_matching(report, r"bar-coverage|coverage ledger|账本|ledger")
