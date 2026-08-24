@@ -161,3 +161,29 @@ invented marker. A run reported "14 queried, 6 overturned" above three `↳`
 marks and stated the split explicitly — handling it better than the rule did.
 *Justifies:* R6 — reconcile against overturns that reached the draft, and state
 the split.
+
+**F25 — the lens fired and the next step decided everything.** Two runs of this
+skill on one target both fired the derivable-invariant lens, both correctly: one
+counted seven accounting sites and said the invariant was enumerable only; the
+other even named the sibling that derives the same property from primary data.
+Then they diverged. The first converted the lens into an **executed anomaly
+scenario** — `BEGIN; INSERT; SAVEPOINT s; TRUNCATE; ROLLBACK TO s; COMMIT` with
+three control arms — and found silent row loss plus a permanently leaked file,
+with COMMIT reporting success and not one log line. The second converted it into
+a 200,000-iteration property harness over an algorithm it had **retyped**, and
+missed the bug entirely. Worse, the second run's wall looked far stronger: three
+killed mutants with the flipped assertions named — against the transcription,
+backing the least load-bearing clause in its own ledger — while the run that
+found the data loss had a wall of differentials, because on a real cluster
+mutation is expensive. Wall admission rewards mutability, and mutability is
+highest exactly where the code is synthetic.
+*Justifies:* L2 (a red names its artifact; a transcription red is not a red on
+the change) and the lens's executed-scenario obligation in LENSES.md.
+
+**F26 — a rank claim instead of a rank.** A run wrote, inside seam item #3,
+"cloud is the mainline table type and iceberg is fdb-only, so this outranks the
+half that got fixed" — and left it at #3, below a hollow-test finding and a
+release-process finding. It knew the order was wrong, said so, and shipped it.
+The sentence is exactly the distance between where the item was and where it
+belonged. *Justifies:* the Seam register — ordering is the product; move the
+item, do not narrate it.

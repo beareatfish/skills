@@ -88,5 +88,14 @@ the directional judgment:
   pure function (`refs(pack(t)) == pointers(t)`) and reclamation becomes a
   reachability query.
 
+**When this lens fires it owes ONE EXECUTED anomaly scenario — not an argument, and not a harness.** The invariant is enumerable only, so
+enumerate on the real system: `SAVEPOINT` + rollback-to, subtransaction abort,
+transaction abort, DROP, TRUNCATE, and pairs of those. Two runs on one target
+fired this lens identically and correctly; the one that executed the
+savepoint/TRUNCATE scenario found silent row loss plus a permanent file leak
+with COMMIT reporting success, and the one that built a 200,000-iteration
+property harness over retyped code missed it (FAILURES F25). Same lens; the
+next step was the whole difference.
+
 Never let a locally-correct patch silently settle this. Pre-merge, with no
 migration debt, is the cheapest moment to pay for the redesign — say so.

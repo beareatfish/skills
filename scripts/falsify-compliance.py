@@ -280,6 +280,41 @@ def grade(path):
                 f"{len(pq)} query(s), first at ev{first}" +
                 ("" if early else f" — past the F2 deadline (ev{dl}), so it landed late"))
 
+    # --- C10 a rank claim inside a non-leading seam item is a confession
+    RANK = re.compile(r"outranks?|应排在|更该排在|belongs (?:higher|above)|ranks? (?:above|higher)", re.I)
+    ITEM = re.compile(r"^\s{0,3}(?:#{3,4}\s*|\*\*)\d+[.、)]")
+    # Items are often `###` headings, which the section splitter has already
+    # consumed — so slice the RAW lines between the seam heading and the next
+    # heading at its own level or above. A parse that finds zero items is a
+    # vacuous pass, so it reports FAIL-to-parse rather than PASS.
+    sh = next((i for i, l in enumerate(rlines)
+               if HEAD.match(l) and re.search(r"seam", HEAD.match(l).group(2), re.I)), None)
+    if sh is None:
+        res.add("C10", "no rank claim inside a trailing seam item", "N/A", "no seam heading")
+    else:
+        lvl = len(HEAD.match(rlines[sh]).group(1))
+        end = next((i for i in range(sh + 1, len(rlines))
+                    if HEAD.match(rlines[i]) and len(HEAD.match(rlines[i]).group(1)) <= lvl),
+                   len(rlines))
+        seam = rlines[sh + 1:end]
+        starts = [i for i, l in enumerate(seam) if ITEM.match(l)]
+        if not starts:
+            res.add("C10", "no rank claim inside a trailing seam item", "N/A",
+                    "could not parse seam items — not decidable here")
+        else:
+            bad = []
+            for n, st in enumerate(starts):
+                if n == 0:
+                    continue
+                stop = starts[n + 1] if n + 1 < len(starts) else len(seam)
+                hit = next((l for l in seam[st:stop] if RANK.search(l)), None)
+                if hit:
+                    bad.append((n + 1, RANK.search(hit).group(0)))
+            res.add("C10", "no rank claim inside a trailing seam item",
+                    "PASS" if not bad else "FAIL",
+                    f"{len(starts)} items parsed, none claims a rank" if not bad else
+                    f"item #{bad[0][0]} claims a rank it does not hold ({bad[0][1]!r})")
+
     # --- C9  AFK-inferred bar carries a confirm-ask at the head
     if hum:
         res.add("C9", "AFK bar confirm-ask at the head", "N/A",
