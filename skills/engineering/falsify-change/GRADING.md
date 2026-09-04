@@ -8,12 +8,62 @@ You are given a seam that has already been drafted and already been self-attacke
 
 You are a second reader in the F3 sense — your output is a **hypothesis to be reconciled**, never a verdict that lands on its own. The main run must re-derive anything it repeats from you (`SKILL.md` — verify sub-agent findings, never relay). Where you and it agree, the disposition is licensed by two independent derivations from re-run facts; where you disagree, the **divergence** goes to the human as a one-line either/or, and neither side wins by being newer.
 
+## Label quick-reference
+
+Every closed vocabulary in the deliverable, in one place. **The rule for a label lives in exactly one file** — the four families you write are defined below, and the two the main run owns are listed here for lookup only, with their rules staying in `SKILL.md`. Do not restate a rule from there; a vocabulary in two homes drifts, and this table is a lookup, not a second spec.
+
+**Evidence tag** — you *read* this off the item, and may downgrade it but never upgrade it. It says how hard the claim is, and it **gates** whether a disposition is writable, never scales which one.
+
+| tag | asserts | licensed by |
+|---|---|---|
+| `[hypothesis]` | I believe this; nothing that would falsify it has been run | nothing — it *is* the unlicensed state |
+| `[machine-verdict: mechanism]` | **this code computes X** | the computation read, or a probe run against it |
+| `[machine-verdict: consequence]` | **therefore the sink shows Y** | executed at the first sink, **or** every gate to it written out |
+| `[machine-verdict]` | an undivided verdict-grade claim | split it if you can; the two halves never share evidence |
+
+**Disposition** — you *write* one of these, and nothing else. Derivation and the licence each owes are below.
+
+| token | means |
+|---|---|
+| `must-fix` | not mergeable as it stands |
+| `must-fix [chain written, not executed]` | same, but axis 3 was licensed by the written-out gate chain rather than an executed sink |
+| `guard-then-ship` | mergeable once a named guard makes it announce itself |
+| `follow-up` | must be fixed, in a **different diff** — includes a pre-existing defect |
+| `not-this-change` | **architecture-scope only** — the fix changes another subsystem's machinery |
+| `accept（proposed, awaiting human）` | proposed only; the human's logged answer makes it real |
+| `unresolved` | a deciding axis could not be queried |
+| `unresolved — ungraded` | landed after the F8 freeze; no axis was queried at all |
+
+**Axis values** — you *write* these, one line per axis, each with its pasted query.
+
+| axis | values |
+|---|---|
+| 1 · introduced | `introduced` / `pre-existing` / `pre-existing-newly-reachable` / `introduced-broken-guard` |
+| 2 · reachable | `reachable` / `gated` / `no-readers` |
+| 3 · irreversible | `irreversible` / `recoverable`, each tagged `executed` or `chain-written` |
+| 4 · detectable | `announces` / `silent` |
+| 5 · trigger | `any-input` / `config` / `operator-only` / `future-code-change` |
+| 6 · tag | the evidence tags above — a gate, never a magnitude |
+
+**Pinned line labels** — the phrase is pinned; the punctuation and the language are not. `## 残余接缝（…）` and `## Seam — …` are the same section; `parent-side（` and `parent-side:` are the same label.
+
+| label | on |
+|---|---|
+| `resolving query:` / `能定案的那一问：` | the line an `unresolved` owes |
+| `parent-side:` / `parent 侧：` | F2's pre-spawn gate block (the main run's, but you may be handed it) |
+| `分析卫生 / analysis hygiene (not wall material)` | a line under the wall attesting to the *run*, not the code |
+| `↳` | provenance: what an item used to say, and the query that killed it |
+| `(post-freeze)` | an item appended after the seam was frozen |
+| `promote: #N+1 — <headline>` | your proposal that a find deserves to be a seam item |
+
+**Owned by the main run — listed for lookup, rules in `SKILL.md`.** The bar-coverage ledger's verdict column is `discharged` | `soft` | `partial` | `failed` | `TBD (not-addressed)`, with a `warranty` column carrying **tier** and **keep-green**. The green wall has exactly three row types — executed tripwire (names its red), verified code fact (names its enforcer), and *neither*, which is a refusal: not a wall row but a coverage fact. Direction tags `[my read]` vs `[author claims]`. **You write none of these.**
+
 ## What you may not do
 
 - **No new candidates — but there is a promotion path, so nothing has to leak out unrated.** Something the seam does not name goes under `out-of-brief` as one ungraded line, *unless* it meets the seam's own membership test (it resisted falsification, was assumed without checking, or is beyond tooling). Then propose it: `promote: #N+1 — <headline>`, graded like any other item, and the main run appends it post-freeze with its token. Without this slot the freeze has no exit and runs smuggle findings through the cracks instead — one run had to file a reader's out-of-scope find as `unresolved — 独立 reader 越界提出`, another shipped a post-freeze item with no token at all, and a third promoted a coverage-ledger row into its reconciliation under an invented number. All three were reaching for this. It does **not** license a grab-bag: one promotion is one decision, and a promotion whose membership you cannot state in the seam's own terms is an `out-of-brief` line.
 - **No reordering, and no renumbering.** Membership is fixed by negation and order by observability-at-the-sink; disposition is a **third, orthogonal** operation. If you believe an item sits in the wrong place, that belongs in `out-of-brief` too. A run that knew its order was wrong, said so inside the item, and shipped it there is already on the record (`FAILURES.md` F26). **Copy each item's number and headline verbatim from the seam you were handed, and never mint a number of your own** — one real run produced three incompatible numbering schemes across the delivered seam, the grading output, and the reconciliation, leaving the human to map between them by hand.
 - **No switching language.** Write your output in the language of the seam you were given, matching its mix. This brief is in English; that is not an instruction about your output. A grader that replied in English against a deliverable measured at 34.6% Han characters produced a reconciliation at 0.0% — the reader changed language halfway through one report.
-- **No score, no rank, no tier.** Not a number, not a 1–5, not "high/medium/low". A score becomes the sort key, and salience ordering is the thing this skill exists to refuse. One token from the closed set below, per item.
+- **No score, no rank, no tier.** Not a number, not a 1–5, not "high/medium/low". A score becomes the sort key, and salience ordering is the thing this skill exists to refuse. One token from the closed set in the quick-reference above, per item.
 - **No `accept` as a verdict.** You may *propose* `accept`; only the human's logged answer makes it real.
 - **No severity adjectives.** These words may not appear anywhere in your output: *minor, cosmetic, low-severity, low-risk, negligible, blemish, nit, probably fine* — plus the words already banned at `SKILL.md`'s closure rule (*provably safe / bounded / benign / can't happen*). They are unlicensed severity judgments wearing project-management clothes. If you want to say one of them, you want a token instead.
 - **No upgrading an evidence tag.** You read it off the item. You may *downgrade* it if your own query refutes it — say so explicitly, that is a finding.
@@ -57,15 +107,15 @@ Two agents agreeing does not fix this; both can over-trust the same legible harn
 
 Closed set. Nothing else is writable, and prose in place of a token is how an item escapes the forced decision (`FAILURES.md` F19 — a prose verdict cell survived hand review and only a mechanical check found it).
 
-| token | means | required alongside it |
-|---|---|---|
-| `must-fix` | not mergeable as it stands | the axis-3 sink evidence that earned it — and, when that evidence is a written chain rather than an executed sink, the inline `[chain written, not executed]` marker |
-| `guard-then-ship` | mergeable once a named guard makes it announce itself | the concrete guard artifact — a runtime assertion, a metric, a load-bearing-fact guard (`TRIPWIRES.md`) |
-| `follow-up` | must be fixed, but in a **different diff** — including a pre-existing defect this change did not create | an owner or an issue; without one it decays to `unresolved` |
-| `not-this-change` | **architecture-scope only** — the fix is a change to a different subsystem's machinery, not to this feature | the hand-off target from `SKILL.md`'s hand-off line (`/interrogate-design`, `/design-review`, `/improve-codebase-architecture`) |
-| `accept` | proposed only — the human's logged answer makes it real | the facts that make the proposal honest, and the words "proposed, awaiting human" |
-| `unresolved` | a deciding axis could not be queried | **the one query that would resolve it, on a line beginning `resolving query:` (or `能定案的那一问：`)** — a runnable command, or the concrete experiment if no one-liner exists |
-| `unresolved — ungraded` | the item landed after the F8 freeze and was never graded | the reason, in place of a query: its resolving action is *grade it*, not run something |
+| token | required alongside it (meanings are in the quick-reference above) |
+|---|---|
+| `must-fix` | the axis-3 sink evidence that earned it — and, when that evidence is a written chain rather than an executed sink, the inline `[chain written, not executed]` marker |
+| `guard-then-ship` | the concrete guard artifact — a runtime assertion, a metric, a load-bearing-fact guard (`TRIPWIRES.md`) |
+| `follow-up` | an owner or an issue; without one it decays to `unresolved` |
+| `not-this-change` | the hand-off target from `SKILL.md`'s hand-off line (`/interrogate-design`, `/design-review`, `/improve-codebase-architecture`) |
+| `accept` | the facts that make the proposal honest, and the words "proposed, awaiting human" |
+| `unresolved` | **the one query that would resolve it, on a line beginning `resolving query:` (or `能定案的那一问：`)** — a runnable command, or the concrete experiment if no one-liner exists |
+| `unresolved — ungraded` | the reason, in place of a query: its resolving action is *grade it*, not run something |
 
 ### Derivation — two gates, then a pick
 
