@@ -36,12 +36,16 @@ the rest. Argued benign because the happy path was unchanged. *Justifies:* F4 + 
 
 **F4 — relayed reader findings.** Across dry-runs, sub-agent findings that were
 repeated unverified over-graded real risks and would have falsely condemned
-correct fixes. *Justifies:* the verify-sub-agent-findings hard rule.
+correct fixes. *Justifies:* the verify-sub-agent-findings hard rule — and, at F8, why a fresh reader's
+disposition tokens are *reconciled* rather than relayed: the errors ran in **both**
+directions, so a grader's overturn is no safer to repeat unverified than its agreement.
 
 **F5 — a blast radius with no readers.** Shipped `[machine-verdict]`: the symbol
 "gates archive/recovery". A one-line consumer grep the next turn found the symbol
 had **zero** readers. *Justifies:* the blast-radius hard rule — severity is an executed reachability
-result, not a coupling read off the diff.
+result, not a coupling read off the diff — and F8's requirement that the grading
+reader **re-run** each deciding query instead of inheriting this run's: the defect was
+in the fact layer, exactly where a grader told to trust the queries is blind.
 
 **F6 — a mechanism laundering its consequence.** `FILE_COUNT_IS_VALID(0)` was
 read correctly (mechanism, verdict-grade) and shipped as "lands as a
@@ -185,7 +189,9 @@ found the data loss had a wall of differentials, because on a real cluster
 mutation is expensive. Wall admission rewards mutability, and mutability is
 highest exactly where the code is synthetic.
 *Justifies:* F6's green-wall admission (a red names its artifact; a transcription red is not a red on
-the change) and F3's derivable-invariant lens and its executed-scenario obligation.
+the change) and F3's derivable-invariant lens and its executed-scenario obligation — and F8's
+gate rule: an evidence tag may gate *whether* a disposition is writable, never scale *which*
+one, or grading inverts on precisely the targets where mutation is expensive and real.
 
 **F26 — a rank claim instead of a rank.** A run wrote, inside seam item #3,
 "cloud is the mainline table type and iceberg is fdb-only, so this outranks the
