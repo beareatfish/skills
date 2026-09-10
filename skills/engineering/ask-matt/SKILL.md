@@ -25,6 +25,8 @@ The route most work travels. You have an idea and want it built.
 
    Either way, **`/implement`** builds each issue by driving **`/tdd`** internally — one red-green slice at a time — then closes out by running **`/code-review`**, a two-axis review (Standards + Spec) of the diff, before committing. Reach for **`/tdd`** on its own when you just want to build a concrete behaviour test-first without a full spec, and **`/code-review`** on its own whenever you want to review a branch or PR against a fixed point.
 
+4. **Before anyone reads it** — **`/recompose-commits`**. A finished branch's history records *how you got there*; a reviewer needs *what you arrived at*. It throws the commits away and re-cuts the **net diff** into a few review-ordered **chapters** (mechanical noise, pure refactor, additive infra, the one `behavior` chapter, wiring), so the wip and the fix-the-last-commit commits stop existing rather than being tidied up — held safe by a tree-identity gate: the carved tree must be byte-identical to the original tip. It also *executes* each candidate group alone to find out whether it was ever part of the atomic change; one that builds and passes on its own leaves for its own PR. Then point **`/code-review`** — or **`/falsify-change`** — at the single chapter it tells you to read.
+
 ### Context hygiene
 
 Keep steps 1–3 in **one unbroken context window** — don't compact or clear until after `/to-tickets` — so the grilling, spec, and tickets all build on the same thinking. Each `/implement` then starts fresh, working from the ticket.

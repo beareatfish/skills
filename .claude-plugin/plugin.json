@@ -31,6 +31,7 @@
     "./skills/engineering/pivot-design",
     "./skills/engineering/distill-design",
     "./skills/engineering/condense-adr",
+    "./skills/engineering/recompose-commits",
     "./skills/productivity/grill-me",
     "./skills/productivity/grilling",
     "./skills/productivity/handoff",
